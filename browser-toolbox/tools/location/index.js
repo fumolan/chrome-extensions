@@ -547,10 +547,21 @@ function renderSavedList(list) {
    ========================================================= */
 
 // 高德接口统一 GET；URLSearchParams 负责地址文本编码
+// 个人认证 Key 秒并发（QPS）上限仅 3：全局强制间隔 ≥350ms 限速；
+// 仍撞上 CUQPS 并发超限（如 Key 被别的页面/工具同时用）时隔 1 秒自动重试一次
+let amapLastAt = 0;
 async function amapGet(path, params) {
   const q = new URLSearchParams({ key: amapKey, ...params });
-  const resp = await fetch(`https://restapi.amap.com${path}?${q}`);
-  return resp.json();
+  const url = `https://restapi.amap.com${path}?${q}`;
+  const gap = amapLastAt + 350 - Date.now();
+  if (gap > 0) await new Promise(r => setTimeout(r, gap));
+  amapLastAt = Date.now();
+  let data = await (await fetch(url)).json();
+  if (/CUQPS/.test(data.info || '')) {
+    await new Promise(r => setTimeout(r, 1000));
+    data = await (await fetch(url)).json();
+  }
+  return data;
 }
 
 function amapFailHint(data) {
@@ -999,6 +1010,30 @@ async function fetchLeg(mode, from, to) {
   return { type: 'path', path: data.route && data.route.paths && data.route.paths[0], taxiCost: data.route && data.route.taxi_cost };
 }
 
+// 单查一程：页签上的 🔍 按钮，只重查本程不动其他程（用当前「出行方式」）
+const queryingLegs = new Set(); // 正在单查的程号
+async function queryOneLeg(i) {
+  const btn = $('routeBtn');
+  const box = $('routeBox');
+  if (queryingLegs.has(i) || btn.disabled) return;
+  const mode = $('routeMode').value;
+  const [from, to] = legFromTos[i];
+  queryingLegs.add(i);
+  btn.disabled = true;
+  box.innerHTML = `<div class="muted">正在重查第 ${i + 1} 程：${esc(from.name)} → ${esc(to.name)} …</div>`;
+  renderTabs();
+  try {
+    legResults[i] = await fetchLeg(mode, from, to);
+  } catch (e) {
+    legResults[i] = { error: e.message };
+  }
+  queryingLegs.delete(i);
+  btn.disabled = false;
+  activeLeg = i;
+  renderTabs();
+  showLeg(i);
+}
+
 function renderTabs() {
   const tabs = $('routeTabs');
   tabs.innerHTML = '';
@@ -1006,9 +1041,17 @@ function renderTabs() {
   tabs.hidden = false;
   legResults.forEach((r, i) => {
     const b = document.createElement('button');
-    b.textContent = `第 ${i + 1} 程` + (r && r.error ? ' ⚠' : '');
-    if (r && r.error) b.classList.add('leg-fail');
+    const label = document.createElement('span');
+    label.textContent = `第 ${i + 1} 程` + (queryingLegs.has(i) ? ' …' : (r && r.error ? ' ⚠' : ''));
+    b.appendChild(label);
+    if (r && r.error && !queryingLegs.has(i)) b.classList.add('leg-fail');
     if (i === activeLeg) b.classList.add('active');
+    const s = document.createElement('span');
+    s.className = 'leg-search';
+    s.textContent = '🔍';
+    s.title = '单独查询本程';
+    s.onclick = e => { e.stopPropagation(); queryOneLeg(i); };
+    b.appendChild(s);
     b.title = `${legFromTos[i][0].name} → ${legFromTos[i][1].name}`;
     b.onclick = () => { activeLeg = i; renderTabs(); showLeg(i); };
     tabs.appendChild(b);

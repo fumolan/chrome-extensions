@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>电子签名 - 浏览器工具箱</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    /* 页签（与金融工具同款） */
+    .view-tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+    .view-tabs button {
+      font: inherit; font-size: 13px; padding: 8px 16px 7px;
+      border: none; background: none; color: var(--muted); cursor: pointer;
+      border-bottom: 2px solid transparent;
+    }
+    .view-tabs button:hover { color: var(--fg); }
+    .view-tabs button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+    section.view[hidden] { display: none; }
+
+    /* 三段式流程标题（与矩阵计算器同款） */
+    .flow-head { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; flex-wrap: wrap; }
+    .flow-head.first { margin-top: 0; }
+    .flow-no {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--accent); color: #fff;
+      font: 600 13px/1 Consolas, monospace; flex-shrink: 0;
+    }
+    .flow-head h2 { margin: 0; font-size: 15px; }
+
+    /* ① 姓名 */
+    .name-row { display: flex; gap: 8px; }
+    #name {
+      flex: 1; min-width: 0;
+      font: 17px/1.4 "Microsoft YaHei", sans-serif;
+      padding: 8px 10px;
+      border: 1px solid var(--line); border-radius: 6px;
+      background: var(--bg); color: var(--fg);
+    }
+    #name:disabled { opacity: 0.6; }
+    #name:focus { outline: none; border-color: var(--accent); }
+
+    /* ② 样式 */
+    .opt-label { font-size: 12.5px; color: var(--muted); margin: 12px 0 6px; }
+    .op-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+    .op-seg button {
+      font: inherit; font-size: 14px; padding: 8px 16px;
+      border: 1px solid var(--line); border-radius: 8px;
+      background: var(--card); color: var(--fg); cursor: pointer;
+    }
+    .op-seg button:hover { border-color: var(--accent); }
+    .op-seg button.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .swatches { display: flex; gap: 10px; align-items: center; }
+    .swatch {
+      width: 26px; height: 26px; padding: 0;
+      border-radius: 50%; border: 2px solid transparent;
+      box-shadow: inset 0 0 0 2px var(--card);
+      cursor: pointer; transition: transform 0.1s;
+    }
+    .swatch:hover { transform: scale(1.1); }
+    .swatch.active { border-color: var(--accent); }
+    .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; }
+    @media (max-width: 640px) { .sliders { grid-template-columns: 1fr; } }
+    .sliders label {
+      display: grid; grid-template-columns: 76px 1fr 54px; align-items: center; gap: 8px;
+      font-size: 12.5px; color: var(--muted);
+    }
+    .sliders input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+    .sliders .val { font: 12px Consolas, monospace; color: var(--fg); text-align: right; white-space: nowrap; }
+    .check-row { margin-top: 12px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+    .check-row label { display: flex; align-items: center; gap: 6px; }
+
+    /* ② 手写板：始终是纸面白底（深色模式下也是），导出时不带底色 */
+    .pad {
+      position: relative; height: 280px;
+      border: 1px solid var(--line); border-radius: 8px;
+      background: #ffffff; overflow: hidden;
+      touch-action: none; cursor: crosshair; user-select: none;
+    }
+    .pad::before {
+      content: ""; position: absolute; left: 18px; right: 18px; top: 74%;
+      border-top: 1px dashed #c4ccd4; pointer-events: none;
+    }
+    .pad::after {
+      content: "签名线"; position: absolute; right: 18px; top: calc(74% + 3px);
+      font-size: 11px; color: #9aa4ad; pointer-events: none;
+    }
+    .pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .pad-tools { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+    .pad-tools .pen { display: flex; align-items: center; gap: 8px; }
+    .pad-tools input[type="range"] { width: 120px; accent-color: var(--accent); margin: 0; }
+    .pad-tools .gap { flex: 1; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.danger { color: var(--danger); border-color: var(--danger); }
+
+    /* ③ 预览与导出 */
+    .stage {
+      position: relative;
+      display: flex; justify-content: center; align-items: center;
+      min-height: 170px; padding: 20px;
+      border: 1px solid var(--line); border-radius: 8px;
+      background: #ffffff;
+    }
+    .stage.checker { background: repeating-conic-gradient(#dfe5eb 0% 25%, #ffffff 0% 50%) 0 0 / 18px 18px; }
+    #preview { display: block; max-width: 100%; max-height: 240px; width: auto; height: auto; }
+    #preview[hidden] { display: none; }
+    .empty { color: #8b949e; font-size: 13px; text-align: center; }
+    .empty[hidden] { display: none; }
+    .export-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+
+    /* 我的签名 */
+    .saved-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+    .saved-item {
+      border: 1px solid var(--line); border-radius: 8px; padding: 8px;
+      display: flex; flex-direction: column; gap: 6px; min-width: 0;
+    }
+    .saved-thumb {
+      display: block; width: 100%; height: 86px; object-fit: contain;
+      background: #ffffff; border: 1px solid var(--line); border-radius: 6px;
+      cursor: pointer;
+    }
+    .saved-cap { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .saved-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* 关于电子签名（默认折叠） */
+    details.about { margin-top: 14px; }
+    details.about summary { cursor: pointer; font-size: 12px; color: var(--muted); width: fit-content; }
+    details.about summary:hover { color: var(--fg); }
+    .about-body {
+      margin-top: 8px; padding: 10px 14px;
+      border: 1px dashed var(--line); border-radius: 8px;
+      font-size: 12.5px; line-height: 1.9;
+    }
+    .about-body p { margin: 6px 0; }
+    .about-body ol.steps { margin: 6px 0; padding-left: 20px; font-size: 12.5px; }
+    .about-body ol.steps li { margin: 3px 0; }
+    .about-body a { color: var(--accent); }
+    .mono { font-family: Consolas, monospace; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="back" href="../../popup/popup.html">← 工具箱</a>
+    <h1>✍️ 电子签名</h1>
+    <span class="ver-tag" id="verTag"></span>
+  </div>
+
+  <div id="status" class="status"></div>
+
+  <div class="view-tabs">
+    <button data-view="gen" class="active">🖋 名字生成</button>
+    <button data-view="draw">✍️ 手写板</button>
+  </div>
+
+  <!-- 名字生成 -->
+  <section class="view" id="view-gen">
+    <div class="flow-head first">
+      <span class="flow-no">①</span><h2>输入姓名</h2>
+      <span class="muted">中文逐字变形，英文整词保留连笔 · 纯本地渲染，不上传</span>
+    </div>
+    <div class="card">
+      <div class="name-row">
+        <input type="text" id="name" maxlength="24" placeholder="输入姓名，如：张三 / Zhang San" spellcheck="false" autocomplete="off" disabled>
+        <button id="shuffleBtn" title="同一个名字换一种随机变形">换一版 🎲</button>
+      </div>
+    </div>
+
+    <div class="flow-head">
+      <span class="flow-no">②</span><h2>笔迹样式</h2>
+      <span class="muted">拖动即实时预览；同名同样式每次生成的结果都一样</span>
+    </div>
+    <div class="card">
+      <div class="opt-label">字体风格</div>
+      <div class="op-seg" id="styleSeg"></div>
+      <div class="muted" id="styleNote" style="margin-top:6px"></div>
+
+      <div class="opt-label">墨色</div>
+      <div class="swatches" id="inkRow"></div>
+
+      <div class="opt-label">字形调整</div>
+      <div class="sliders">
+        <label>倾斜 <input type="range" id="skew" data-key="skew" data-scale="1" min="-30" max="30" step="1"><span class="val" id="skewVal"></span></label>
+        <label>大小参差 <input type="range" id="jitterScale" data-key="jitterScale" data-scale="0.01" min="0" max="100" step="1"><span class="val" id="jitterScaleVal"></span></label>
+        <label>上下错落 <input type="range" id="jitterLift" data-key="jitterLift" data-scale="0.01" min="0" max="100" step="1"><span class="val" id="jitterLiftVal"></span></label>
+        <label>字距 <input type="range" id="spacing" data-key="spacing" data-scale="0.01" min="-30" max="40" step="1"><span class="val" id="spacingVal"></span></label>
+        <label>笔画粗细 <input type="range" id="weight" data-key="weight" data-scale="0.1" min="0" max="30" step="1"><span class="val" id="weightVal"></span></label>
+      </div>
+      <div class="check-row">
+        <label><input type="checkbox" id="underlineChk"> 收笔线（字下方一道渐细的线）</label>
+        <button id="resetBtn" class="btn-sm">恢复默认</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 手写板 -->
+  <section class="view" id="view-draw" hidden>
+    <div class="flow-head first">
+      <span class="flow-no">①</span><h2>手写签名</h2>
+      <span class="muted">鼠标 / 触摸 / 手写笔均可；写完自动裁到笔迹范围，虚线只是参照、不会导出</span>
+    </div>
+    <div class="card">
+      <div class="pad" id="pad">
+        <canvas id="padBase"></canvas>
+        <canvas id="padLive"></canvas>
+      </div>
+      <div class="pad-tools">
+        <span class="pen">笔画粗细 <input type="range" id="penWidth" data-key="penWidth" data-scale="1" min="1" max="14" step="1"><span class="val" id="penWidthVal"></span></span>
+        <span class="swatches" id="inkRow2"></span>
+        <span class="gap"></span>
+        <button id="undoBtn" title="快捷键 Ctrl+Z" disabled>撤销</button>
+        <button id="clearBtn" disabled>清空</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 预览与导出（两种模式共用） -->
+  <div class="flow-head">
+    <span class="flow-no" id="outNo">③</span><h2>预览与导出</h2>
+    <span class="muted">透明 PNG 可直接插进 Word / PDF / 网页表单</span>
+  </div>
+  <div class="card">
+    <div class="stage" id="stage">
+      <canvas id="preview" hidden></canvas>
+      <div class="empty" id="emptyHint">输入姓名后自动生成签名</div>
+    </div>
+    <div class="opts">
+      <label>导出尺寸
+        <select id="exportScale">
+          <option value="1">1×（约 350px 宽）</option>
+          <option value="2" selected>2×（推荐）</option>
+          <option value="3">3×（高清）</option>
+        </select>
+      </label>
+      <label>背景
+        <select id="bg">
+          <option value="transparent" selected>透明</option>
+          <option value="white">白色</option>
+        </select>
+      </label>
+      <button id="stageTgl" class="btn-sm">灰格预览透明</button>
+    </div>
+    <div class="export-btns">
+      <button id="downloadBtn" class="primary" disabled>下载 PNG</button>
+      <button id="copyImgBtn" disabled>复制图片</button>
+      <button id="saveBtn" disabled>保存到「我的签名」</button>
+      <span class="muted" id="meta"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>我的签名</h2>
+      <span class="muted">最多存 12 个，只在本机（chrome.storage.local）；点缩略图载入编辑，保存同一款会覆盖而不是新增</span>
+    </div>
+    <div class="saved-grid" id="savedBox"></div>
+  </div>
+
+  <details class="about">
+    <summary>关于电子签名：法律效力 · 名字是怎么变成签名的 · 笔锋是怎么来的（感兴趣再展开）</summary>
+    <div class="about-body">
+      <p><strong>先说法律效力</strong>：本工具产出的是「签名图片」——把名字排成手写的样子，或把你手写的笔迹存成透明 PNG，本质是一张图。按《中华人民共和国电子签名法》第十三条，同时满足下面四条才算<strong>可靠的电子签名</strong>：签名制作数据为签名人专有；签署时仅由签名人控制；签署后对电子签名的任何改动能够被发现；签署后对数据电文内容和形式的任何改动能够被发现。第十四条：可靠的电子签名与手写签名或盖章具有同等法律效力。图片签名不带这些密码学保证，拿不到「同等效力」的法定推定——用它签的东西不因此当然无效，但出了争议要另外证明确系本人所签。需要防篡改、可验真的合同签署，请用带 CA 证书的电子签章平台。</p>
+      <p><strong>名字是怎么变成签名的</strong>（「名字生成」页签做的事，随你的调整实时变化）：</p>
+      <ol class="steps">
+        <li><strong>探测本机字体</strong>：同一串样字分别用「后备字体」和「待测字体 + 后备字体」各量一次排版宽度和墨迹框，数值变了说明待测字体真的接管了字形，即已安装。所以可选风格的多少完全取决于本机装了什么——Windows 简体中文系统自带的书法体很少（通常只有楷体），本工具不捆绑字体、也不联网下载。</li>
+        <li><strong>逐字变形</strong>：中文每个字单独抽 4 个随机数，决定横向缩放、纵向缩放、升降和旋转（对应「大小参差」「上下错落」）；首字略放大，让姓比名醒目。随机数来自 <span class="mono">mulberry32</span>，种子是「姓名 + 样式 + 换一版次数」的 <span class="mono">FNV-1a</span> 哈希——所以同一个名字每次打开长得都一样，拖滑杆时版面也不会乱跳。</li>
+        <li><strong>整体斜切</strong>：所有字绕基线做一次横向错切矩阵 <span class="mono">[1 0 k 1 0 0]</span>（k = −tan 倾斜角），越靠上的部分向右偏得越多，这就是「右倾」的数学形式。英文花体的字母之间靠连笔衔接，逐字拆开会断，所以英文按整个单词做变形。</li>
+        <li><strong>加粗与字距</strong>：<span class="mono">strokeText</span> 沿字形轮廓向外描一圈边；字距拉到负数时相邻的字互相叠压，视觉上像一笔连写。</li>
+        <li><strong>裁边出图</strong>：字身盒只是估算，花体字的长笔画常会伸到盒外。所以先画到临时画布，逐像素扫描 alpha 通道找到真实墨迹范围，再按这个范围加均匀留白重建最终画布——保证不裁字、四周留白一致。</li>
+      </ol>
+      <p><strong>笔锋是怎么来的</strong>（「手写板」页签）：</p>
+      <ol class="steps">
+        <li><strong>采样</strong>：Pointer Events 的 <span class="mono">getCoalescedEvents()</span> 把两次刷新之间被合并掉的中间点全部取回，高回报率的手写笔不会丢点。</li>
+        <li><strong>笔宽</strong>：手写笔读真实压力 <span class="mono">pressure</span>；鼠标和触摸没有压力值，改用书写速度模拟——对「相邻两点距离 ÷ 时间」做指数滑动平均，越快越细，像硬笔写快时提锋。</li>
+        <li><strong>收锋</strong>：按弧长给首尾打折——起笔 8% 渐粗、收笔 25% 渐细，每一笔自然带尖。</li>
+        <li><strong>平滑与描边</strong>：中心线做两轮 Chaikin 切角（每段线取 1/4、3/4 两点）去掉折线感；再求每个点的法线得到左右轮廓，围成多边形填充，每个点上补一个圆片当圆头和圆转角，得到宽度连续变化的笔画。</li>
+      </ol>
+      <p class="muted">数据边界：名字、笔迹、存档只写入本机 chrome.storage.local，不发起任何网络请求，不需要任何联网权限。</p>
+    </div>
+  </details>
+</div>
+<script src="../diag.js"></script>
+<script src="../registry.js"></script>
+<script src="engine.js"></script>
+<script src="index.js"></script>
+</body>
+</html>

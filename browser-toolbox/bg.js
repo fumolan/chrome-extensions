@@ -14,6 +14,11 @@ const MENUS = {
     title: '工具箱：生成选中文字的二维码',
     storageKey: 'qrSelection',
     path: 'tools/qrcode/index.html'
+  },
+  'toolbox-sign-menu': {
+    title: '工具箱：把选中文字生成电子签名',
+    storageKey: 'signSelection',
+    path: 'tools/signature/index.html'
   }
 };
 

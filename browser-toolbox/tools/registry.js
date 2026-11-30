@@ -55,5 +55,19 @@ const TOOLS = [
     icon: '💰',
     desc: '金融术语/常识 + 复利月供 IRR 夏普 回撤计算',
     path: 'tools/finance/index.html'
+  },
+  {
+    id: 'signature',
+    name: '电子签名',
+    icon: '✍️',
+    desc: '名字生成 / 手写板',
+    path: 'tools/signature/index.html'
+  },
+  {
+    id: 'idphoto',
+    name: '证件照生成',
+    icon: '🪪',
+    desc: '换装换底色，一寸/二寸，纯本地',
+    path: 'tools/idphoto/index.html'
   }
 ];
