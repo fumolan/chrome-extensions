@@ -5,95 +5,27 @@
   <title>证件照生成 - 浏览器工具箱</title>
   <link rel="stylesheet" href="../common.css">
   <style>
-    /* 拖放上传区 */
-    #dropzone {
-      border: 2px dashed var(--line);
-      border-radius: 10px;
-      padding: 26px 16px;
-      text-align: center;
-      color: var(--muted);
-      cursor: pointer;
-      transition: border-color .15s, background .15s;
-      user-select: none;
+    /* 二维码展示区 */
+    .qr-wrap { display: flex; justify-content: center; padding: 10px 0 4px; }
+    #qrCanvas {
+      width: min(300px, 74vw); height: auto;
+      border: 1px solid var(--line); border-radius: 10px; background: #fff;
     }
-    #dropzone:hover, #dropzone.drag { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
-    #dropzone .dz-icon { font-size: 26px; display: block; margin-bottom: 6px; }
-    #dropzone.has-photo { border-style: solid; padding: 12px 16px; }
-    #dropzone.has-photo .dz-icon { display: none; }
-    #photoInfo { margin-top: 8px; }
-
-    /* 分段选择（性别） */
-    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-    .seg button {
-      border: none; border-radius: 0; background: var(--card); padding: 5px 18px;
+    /* URL 行 */
+    .url-row {
+      display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap;
     }
-    .seg button + button { border-left: 1px solid var(--line); }
-    .seg button.active { background: var(--accent); color: #fff; }
-
-    /* 款式 chips（按季节） */
-    .style-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .style-chip {
-      border: 1px solid var(--line);
-      background: var(--card);
-      border-radius: 8px;
-      padding: 6px 12px;
-      cursor: pointer;
-      text-align: left;
-      color: var(--fg);
+    .url-row a#pageUrl {
+      font-family: Consolas, monospace; font-size: 13px;
+      color: var(--accent); word-break: break-all; flex: 1; min-width: 200px;
     }
-    .style-chip .season { display: block; font-size: 11px; color: var(--muted); }
-    .style-chip.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-    .style-chip.active .season { color: var(--accent); }
-
-    /* 颜色 swatch */
-    .swatches { display: flex; gap: 8px; align-items: center; }
-    .swatch {
-      width: 26px; height: 26px; border-radius: 50%;
-      border: 2px solid var(--line);
-      cursor: pointer; padding: 0; flex-shrink: 0;
-      overflow: hidden; background: var(--bg);
-    }
-    .swatch.active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
-    .swatch img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
-
-    /* 背景色块（方一点，能看到底色长相） */
-    .bg-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-    .bg-swatch {
-      display: flex; align-items: center; gap: 6px;
-      border: 1px solid var(--line); border-radius: 8px;
-      background: var(--card); color: var(--fg);
-      padding: 4px 10px 4px 4px; cursor: pointer; font-size: 12.5px;
-    }
-    .bg-swatch .dot { width: 20px; height: 20px; border-radius: 5px; border: 1px solid rgba(0,0,0,.15); flex-shrink: 0; }
-    .bg-swatch.active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
-
-    /* 预览区 */
-    .preview-wrap { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
-    .preview-frame {
-      position: relative; flex-shrink: 0; line-height: 0;
-      border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
-      background: repeating-conic-gradient(#8888 0 25%, transparent 0 50%) 0 0 / 16px 16px;
-    }
-    #preview { display: block; cursor: grab; touch-action: none; }
-    #preview.dragging { cursor: grabbing; }
-    .preview-side { flex: 1; min-width: 200px; }
-    .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-    .sliders { display: flex; flex-direction: column; gap: 6px; }
-    .sliders label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
-    .sliders input[type="range"] { flex: 1; accent-color: var(--accent); }
-    .sliders .val { min-width: 52px; text-align: right; font-family: Consolas, monospace; }
-
-    /* 尺寸 select 行 */
-    .size-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-    /* 底部说明 */
+    /* 说明列表 */
+    .feature-list { margin: 0; padding-left: 20px; }
+    .feature-list li { margin: 4px 0; }
+    .feature-list .muted { font-size: 12px; }
     details.about { margin-top: 14px; }
     details.about summary { cursor: pointer; font-size: 12px; color: var(--muted); width: fit-content; }
     details.about summary:hover { color: var(--fg); }
-    .about-body {
-      margin-top: 8px; padding: 10px 14px; border: 1px dashed var(--line);
-      border-radius: 8px; font-size: 12.5px; line-height: 1.9;
-    }
     .about-body p { margin: 6px 0; }
   </style>
 </head>
@@ -107,113 +39,50 @@
 
   <div id="jsErrBanner" hidden></div>
 
-  <!-- ① 照片 -->
+  <!-- ① 扫码打开 -->
   <div class="card">
     <div class="card-head">
-      <h2>① 照片</h2>
-      <span class="muted">支持点击上传 / 拖拽 / Ctrl+V 粘贴 · 只在本页处理，不保存不联网</span>
+      <h2>① 手机扫码打开</h2>
+      <span class="muted">手机浏览器自拍生成，照片不离开手机</span>
     </div>
-    <div id="dropzone" tabindex="0">
-      <span class="dz-icon">📷</span>
-      <span id="dzText">点击选择照片，或把照片拖到这里 / 直接 Ctrl+V 粘贴截图<br><span class="muted">建议正面免冠照、纯色墙壁背景，抠背景效果最好</span></span>
+    <div class="qr-wrap"><canvas id="qrCanvas" width="8" height="8"></canvas></div>
+    <div class="url-row">
+      <a id="pageUrl" href="https://fumolan.github.io/toolbox/idphoto/" target="_blank" rel="noopener">https://fumolan.github.io/toolbox/idphoto/</a>
+      <button id="copyUrlBtn" class="btn-sm">复制网址</button>
+      <button id="openBtn" class="btn-sm">在浏览器打开</button>
     </div>
-    <input type="file" id="fileInput" accept="image/*" hidden>
-    <div class="opts">
-      <button id="demoBtn" class="btn-sm">没有合适的照片？先载入示例照片试试效果</button>
-    </div>
-    <div id="photoInfo" class="muted" hidden></div>
-    <div class="opts" id="bgRemoveRow" hidden>
-      <label><input type="checkbox" id="bgRemoveChk" checked> 抠掉原背景（纯色墙壁效果最好）</label>
-      <label id="tolRow">容差 <input type="range" id="tol" min="6" max="60" value="24" style="width:120px"> <span class="val" id="tolVal">24</span></label>
-      <span class="muted">抠多了调小、抠不净调大</span>
-    </div>
+    <div class="status" id="status"></div>
   </div>
 
-  <div id="status" class="status"></div>
-
-  <!-- ② 换装 -->
+  <!-- ② 程序说明 -->
   <div class="card">
-    <div class="card-head">
-      <h2>② 换装</h2>
-      <span class="muted">矢量服装贴在照片下部，男女版式不同</span>
-    </div>
-    <div class="opts">
-      <div class="seg" id="genderSeg">
-        <button data-g="m">男</button>
-        <button data-g="f">女</button>
+    <div class="card-head"><h2>② 程序说明</h2></div>
+    <ul class="feature-list">
+      <li><strong>手机自拍 → 自动出照</strong>：调用前置摄像头，MediaPipe 人像分割自动抠图，人脸关键点自动对齐证件模板（歪头会自动摆正）</li>
+      <li><strong>单屏操作</strong>：编辑页固定一屏（上预览、中控制台、底部动作条），手机上不用来回滑动</li>
+      <li><strong>手动修边</strong>：抠图有残留或误删时，用「擦除 / 恢复」直接在预览上涂抹，可撤销</li>
+      <li><strong>规格</strong>：一寸 295×413 / 小二寸 390×567 / 二寸 413×579（300 DPI）；底色：白 / 蓝 / 渐变蓝 / 红 / 浅灰</li>
+      <li><strong>服装层（两种来源）</strong>：内置男装整件西装（藏蓝 / 深灰）、Polo、高领毛衣，女装西装（藏蓝 / 酒红）、衬衫、Polo、高领毛衣——换装时自动识别头发 / 皮肤 / 衣物，把人原来的衣服从领口和两肩清掉，头发和脖子保留（披肩长发不会被切）；开襟西装会沿服装轮廓截掉人像躯干、垫平两肩并补上衬衫领口，原来穿什么、衣服是什么颜色都不影响；或上传任意<strong>自己的衣服照片</strong>盖在照片上，纯色底自动抠图、透明底 PNG 直接用，拖动 / 双指缩放旋转自由定位</li>
+      <li><strong>示例人物</strong>：男士 / 女士各两位（中国、欧美），点一下直接看成片效果</li>
+      <li><strong>导出</strong>：PNG 下载 / 复制图片 / 六寸排版照（带裁切线）</li>
+      <li><strong>桌面端也能用</strong>：没有摄像头或想在电脑处理时，用页面里的「相册选择」上传照片，流程相同</li>
+      <li class="muted">在线地址：https://fumolan.github.io/toolbox/idphoto/ · 源码：github.com/fumolan/toolbox</li>
+    </ul>
+
+    <details class="about">
+      <summary>为什么插件里不再直接做？/ 隐私与要求</summary>
+      <div class="about-body">
+        <p><strong>为什么改成网页</strong>：证件照要手持手机自拍，摄像头在手机上而不在装插件的电脑上。插件里保留本页作为「扫码入口 + 说明书」。</p>
+        <p><strong>使用要求</strong>：手机浏览器打开（GitHub Pages 自带 HTTPS，满足摄像头权限要求）；首次使用允许摄像头权限；极老的手机不支持 WASM 时页面会提示。</p>
+        <p><strong>隐私</strong>：网页为纯静态页面，照片全程在手机浏览器本地处理，无后端、无上传、无统计；分割/人脸模型文件随页面一并加载自同一仓库。</p>
+        <p><strong>历史版本</strong>：旧桌面版（上传照片 + 漫水抠图 + 换装）能力已全部并入网页版，其源码归档于本仓库 git 历史（提交 a6d95ad）。</p>
       </div>
-    </div>
-    <div class="opts">
-      <div class="style-chips" id="outfitChips"></div>
-    </div>
-    <div class="opts">
-      <span class="muted">款式 / 颜色</span>
-      <div class="swatches" id="colorSwatches"></div>
-    </div>
-    <div class="opts sliders">
-      <label>肩线高度 <input type="range" id="shoulder" min="50" max="88" value="56"><span class="val" id="shoulderVal">56%</span></label>
-      <label>服装宽度 <input type="range" id="outfitW" min="60" max="135" value="115"><span class="val" id="outfitWVal">115%</span></label>
-    </div>
+    </details>
   </div>
-
-  <!-- ③ 背景与尺寸 -->
-  <div class="card">
-    <div class="card-head">
-      <h2>③ 背景与尺寸</h2>
-      <span class="muted">300 DPI 标准像素，可直接冲印或上传</span>
-    </div>
-    <div class="opts">
-      <div class="bg-swatches" id="bgSwatches"></div>
-    </div>
-    <div class="opts size-row">
-      <label>规格
-        <select id="sizeSel"></select>
-      </label>
-      <span class="muted" id="sizeHint"></span>
-    </div>
-  </div>
-
-  <!-- ④ 预览与导出 -->
-  <div class="card">
-    <div class="card-head">
-      <h2>④ 预览与导出</h2>
-      <span class="muted">在预览图上拖动调整照片位置，滚轮缩放 · 虚线椭圆是人脸参考框</span>
-    </div>
-    <div class="preview-wrap">
-      <div class="preview-frame"><canvas id="preview"></canvas></div>
-      <div class="preview-side">
-        <div class="sliders">
-          <label>照片缩放 <input type="range" id="zoom" min="40" max="300" value="100"><span class="val" id="zoomVal">100%</span></label>
-        </div>
-        <div class="btns">
-          <button id="centerBtn" class="btn-sm">照片居中</button>
-          <button id="fitBtn" class="btn-sm">恢复默认</button>
-        </div>
-        <div class="btns">
-          <button id="downloadBtn" class="primary" disabled>下载证件照 PNG</button>
-          <button id="copyBtn" disabled>复制图片</button>
-        </div>
-        <div class="btns">
-          <button id="sheetBtn" disabled>下载六寸排版照（可冲印裁切）</button>
-        </div>
-        <div class="muted" id="exportMeta" style="margin-top:8px;"></div>
-      </div>
-    </div>
-  </div>
-
-  <details class="about">
-    <summary>使用技巧与说明（纯本地处理，照片不保存不上传）</summary>
-    <div class="body about-body">
-      <p><strong>拍什么照片合适</strong>：正面、平视、露出耳朵和肩膀上半段，纯色或浅色墙壁（白墙最佳）做背景，光线均匀不要逆光。手机竖拍即可。</p>
-      <p><strong>抠背景原理</strong>：从照片四边出发，按颜色相近逐像素「漫水」扩散，把和边缘连成一体的纯色背景抠掉，再换成人像照标准底色。发丝边缘做了羽化，但复杂背景（书架、窗户、花墙）抠不干净，这种照片请选白墙重拍，或把容差调小后接受少量残留。</p>
-      <p><strong>服装说明</strong>：插件内置真实服装贴片素材（预抠透明图），男女版式不同：冬·西装正装（男款藏蓝 / 深灰含领带，女款藏蓝 / 酒红）、春秋·衬衫（男浅蓝 / 女白）、夏·短袖 Polo、冬·高领毛衣。贴片盖在照片下半部，用「肩线高度 / 服装宽度」微调对齐肩膀；换装完全在本地合成，不调用任何 AI 接口。</p>
-      <p><strong>尺寸</strong>：一寸 25×35mm（295×413px）、小二寸 33×48mm（390×567px）、二寸 35×49mm（413×579px），均为 300 DPI。「六寸排版照」把当前证件照自动铺满 6 寸相纸（152×102mm，含裁切线），拿去照相馆或家用打印机冲印后沿线裁开即可。</p>
-      <p><strong>隐私</strong>：全部处理在本页 canvas 内完成，照片不写入磁盘、不上传、不出浏览器；只有款式偏好设置存本机（chrome.storage.local），下次打开自动恢复。</p>
-    </div>
-  </details>
 </div>
 <script src="../diag.js"></script>
 <script src="../registry.js"></script>
+<script src="../qrcode/vendor/qrcode-generator.js"></script>
 <script src="index.js"></script>
 </body>
 </html>

@@ -67,7 +67,7 @@ const TOOLS = [
     id: 'idphoto',
     name: '证件照生成',
     icon: '🪪',
-    desc: '换装换底色，一寸/二寸，纯本地',
+    desc: '手机自拍证件照：扫码打开网页版，自动抠图换底',
     path: 'tools/idphoto/index.html'
   }
 ];
