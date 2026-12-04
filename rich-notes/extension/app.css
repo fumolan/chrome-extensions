@@ -11,6 +11,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; }
 
 body {
@@ -238,6 +239,54 @@ body {
 .editor img { max-width: 100%; }
 .editor a { color: var(--primary); }
 .editor hr { border: none; border-top: 1px solid var(--border); margin: 1.2em 0; }
+/* Markdown 渲染补充排版（行内代码 / 表格 / 任务列表复选框），富文本粘贴表格同样受益 */
+.editor code {
+  font-family: Consolas, "Courier New", monospace;
+  background: #f0f1f5; border-radius: 4px; padding: 1px 5px; font-size: .9em;
+}
+.editor pre code { background: transparent; padding: 0; font-size: 100%; }
+.editor table { border-collapse: collapse; margin: .8em 0; font-size: 13.5px; }
+.editor th, .editor td { border: 1px solid var(--border); padding: 5px 10px; }
+.editor th { background: #f6f4ff; }
+.editor input[type="checkbox"] { margin-right: 5px; }
+
+/* ---------- Markdown 模式（✏️ 编辑 / 👁 预览 / ⇄ 拆分；渲染结果同步进编辑器走既有保存链路） ---------- */
+.rich-tools, .md-tools { display: contents; }
+.md-mode .rich-tools { display: none; }
+.toolbar button.active { background: #ede9fe; color: var(--primary-dark); font-weight: 600; }
+.md-mode #editor { display: none; }
+
+.md-pane {
+  flex: 1; min-height: 120px; display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  overflow: hidden;
+}
+.md-head {
+  display: flex; align-items: center; gap: 8px; flex: none;
+  padding: 6px 10px; border-bottom: 1px solid var(--border); background: #f6f4ff;
+}
+.md-badge {
+  flex: none; font-size: 11px; font-weight: 700; color: var(--primary-dark);
+  background: #ede7ff; border-radius: 999px; padding: 2px 9px;
+}
+.md-hint {
+  flex: 1; min-width: 0; font-size: 11px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.md-head-btn { padding: 3px 10px; font-size: 12px; flex: none; }
+.md-split { flex: 1; min-height: 0; display: flex; }
+.md-source {
+  flex: 1; min-width: 0; border: none; outline: none; resize: none;
+  padding: 12px 14px; font-family: Consolas, "Courier New", monospace;
+  font-size: 13px; line-height: 1.7; color: var(--text);
+  background: var(--panel); overflow-y: auto;
+}
+.md-preview { cursor: default; }
+.md-split .md-preview { border: none; border-radius: 0; }
+.md-split[data-view="edit"] .md-preview { display: none; }
+.md-split[data-view="preview"] .md-source { display: none; }
+.md-split[data-view="split"] .md-preview { border-left: 1px solid var(--border); }
 
 /* ---------- 附件栏 ---------- */
 .attach-bar {

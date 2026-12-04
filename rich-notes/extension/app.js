@@ -16,7 +16,7 @@
   const APP_VERSION =
     (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest)
       ? chrome.runtime.getManifest().version
-      : '1.6.5';
+      : '1.7.0';
 
   const editor = $('#editor');
   const listEl = $('#noteList');
@@ -27,11 +27,25 @@
   const statusText = $('#statusText');
   const wordCount = $('#wordCount');
   const toastEl = $('#toast');
+  const mdPane = $('#mdPane');
+  const mdSource = $('#mdSource');
+  const mdPreview = $('#mdPreview');
+  const mdSplit = $('#mdSplit');
 
   let currentNote = null; // 当前打开的笔记；null 表示尚未保存的新笔记
   let newNoteDefaultTitle = null; // 新笔记注入的默认标题（保存/打开旧笔记后清空；用于拦截「仅默认标题、零正文」的空笔记）
   let dirty = false;
   let toastTimer = null;
+
+  // Markdown 模式：编辑器本体始终保存「渲染后的 HTML」，保存/搜索/导出/字数走既有链路；
+  // mdSource 是源码面，输入后防抖渲染并同步进编辑器
+  const MD_VIEW_KEY = 'rich-notes-md-view';
+  let mdMode = false;
+  let mdView = localStorage.getItem(MD_VIEW_KEY) || 'split';
+  if (!['edit', 'preview', 'split'].includes(mdView)) mdView = 'split';
+  let mdTimer = null;
+  let mdEnter = null; // 进入 Markdown 模式时的快照 { html, source, dirty }：未改动源码就退出时原样还原富文本
+  let mdExitBackup = null; // 退出时留下的 Markdown 源码（同笔记再进 Markdown 模式时恢复，避免往返转换丢语法）
 
   let allNotes = []; // 全量笔记缓存（分组渲染、项目/分组下拉选项共用）
   // 当前编辑中笔记的归属与置顶状态（保存时写入笔记）
@@ -260,6 +274,9 @@
     if (currentNote && notes.some((n) => n.id === currentNote.id)) {
       currentNote = null;
       editor.innerHTML = '';
+      mdExitBackup = null;
+      mdEnter = null;
+      leaveMdUi();
       meta = { project: DEFAULT_PROJECT, group: DEFAULT_GROUP, pinned: false };
       attachments = [];
       renderAttachments();
@@ -473,9 +490,18 @@
     }
   }
 
-  // 统一入口：图片插入正文，其他文件加入附件列表
+  // 统一入口：Markdown 文件进 Markdown 模式，图片插入正文，其他文件加入附件列表
   async function handleIncomingFiles(files) {
     for (const f of files) {
+      const name = f.name || '';
+      if (/\.(md|markdown|mkd|mdown)$/i.test(name) || f.type === 'text/markdown') {
+        try {
+          importMarkdownText(await f.text(), name);
+        } catch (e) {
+          toast('读取 Markdown 文件失败：' + e.message, true);
+        }
+        continue;
+      }
       if (f.type && f.type.startsWith('image/')) {
         if (f.size > MAX_IMG_SIZE) {
           toast('图片「' + f.name + '」超过 4MB，已跳过', true);
@@ -505,7 +531,7 @@
     toast('开始下载：' + att.name);
   }
 
-  // 粘贴：图片入正文、文件入附件；纯文本/富文本粘贴保持浏览器默认行为
+  // 粘贴：图片入正文、文件入附件；纯文本粘贴时做 Markdown 特征识别（是则拦截转入 Markdown 模式）
   editor.addEventListener('paste', (e) => {
     const items = e.clipboardData && e.clipboardData.items;
     if (!items) return;
@@ -516,9 +542,24 @@
         if (f) files.push(f);
       }
     }
-    if (!files.length) return;
-    e.preventDefault();
-    handleIncomingFiles(files);
+    if (files.length) {
+      e.preventDefault();
+      handleIncomingFiles(files);
+      return;
+    }
+    if (!mdMode) {
+      const plain = e.clipboardData.getData('text/plain') || '';
+      if (plain && RichNotesMarkdown.looksLikeMarkdown(plain)) {
+        // 剪贴板带真实排版结构（从渲染页面复制的 h1/table/img/a 等）→ 尊重富文本，走浏览器默认粘贴；
+        // 只有纯文本源（编辑器/聊天窗口/记事本等，HTML 仅为 div/span/br 包装）才自动转 Markdown
+        const html = e.clipboardData.getData('text/html') || '';
+        const richCopy = /<(?:h[1-6]|table|img|strong|em|b|i|a|ul|ol|pre|blockquote|code|font)[\s>/]/i.test(html);
+        if (!richCopy) {
+          e.preventDefault();
+          importMarkdownText(plain, '剪贴板 Markdown');
+        }
+      }
+    }
   });
 
   // 拖放文件进编辑器：同粘贴逻辑
@@ -619,6 +660,138 @@
     }
   });
 
+  /* ---------- Markdown 模式（工具栏 ✏️ 编辑 / 👁 预览 / ⇄ 拆分；粘贴 Markdown 自动识别） ---------- */
+
+  function setMdView(v) {
+    mdView = v;
+    localStorage.setItem(MD_VIEW_KEY, v);
+    mdSplit.dataset.view = v;
+    $('#btnMdEdit').classList.toggle('active', mdMode && v === 'edit');
+    $('#btnMdPreview').classList.toggle('active', mdMode && v === 'preview');
+    $('#btnMdSplit').classList.toggle('active', mdMode && v === 'split');
+  }
+
+  // 立即渲染：源码 → 预览 + 编辑器（编辑器同步后，保存/搜索/导出全部复用既有链路）
+  function renderMdNow() {
+    clearTimeout(mdTimer);
+    let html = '';
+    try {
+      html = RichNotesMarkdown.mdToHtml(mdSource.value);
+    } catch (e) {
+      html = '<p>' + escapeHtml(String((e && e.message) || e)) + '</p>';
+    }
+    mdPreview.innerHTML = html;
+    editor.innerHTML = html;
+    updateWordCount();
+  }
+
+  function scheduleMdRender() {
+    clearTimeout(mdTimer);
+    mdTimer = setTimeout(renderMdNow, 250);
+  }
+
+  // 进入 Markdown 模式（重复调用 = 切换视图）。source 缺省时由当前富文本内容转换。
+  function enterMdMode(view, source) {
+    if (!mdMode) {
+      mdMode = true;
+      mdEnter = { html: editor.innerHTML, source: null, dirty };
+      if (source === undefined || source === null) {
+        if (mdExitBackup && mdExitBackup.noteId === ((currentNote && currentNote.id) || null)) {
+          source = mdExitBackup.source; // 同笔记刚退出过：恢复源码，避免往返转换丢语法
+        } else {
+          const title = firstBlockText();
+          const clone = editor.cloneNode(true);
+          const t = clone.querySelector(':scope > .doc-title');
+          if (t) t.remove();
+          source = clone.textContent.trim()
+            ? RichNotesExport.toMarkdown(clone, title)
+            : (newNoteDefaultTitle ? '# ' + newNoteDefaultTitle + '\n\n' : '');
+        }
+      }
+      mdEnter.source = source;
+      mdExitBackup = null;
+      mdSource.value = source;
+      document.body.classList.add('md-mode');
+      mdPane.hidden = false;
+      editor.hidden = true;
+    }
+    setMdView(view || mdView);
+    renderMdNow();
+  }
+
+  // 恢复富文本界面（不动编辑器内容；用于打开/新建/删除笔记时的模式复位）
+  function leaveMdUi() {
+    mdMode = false;
+    document.body.classList.remove('md-mode');
+    mdPane.hidden = true;
+    editor.hidden = false;
+    setMdView(mdView);
+  }
+
+  // 退出 Markdown 模式：源码没改过 → 原样还原进入前的富文本（避免往返转换丢样式）；改过 → 保留渲染结果
+  function exitMdMode() {
+    if (!mdMode) return;
+    const unchanged = mdSource.value === mdEnter.source;
+    mdExitBackup = { noteId: (currentNote && currentNote.id) || null, source: mdSource.value };
+    if (unchanged) {
+      editor.innerHTML = mdEnter.html;
+      setDirty(mdEnter.dirty);
+      updateWordCount();
+    } else {
+      renderMdNow();
+      setDirty(true);
+    }
+    mdEnter = null;
+    leaveMdUi();
+    toast('已退出 Markdown：' + (unchanged ? '未改动源码，已还原原富文本' : '渲染结果保留为富文本，保存后生效'));
+  }
+
+  // 导入 Markdown 文本（粘贴自动识别 / .md 文件共用）：已有富文本内容时先确认再转换拼接
+  async function importMarkdownText(text, label) {
+    text = String(text || '').replace(/\r\n?/g, '\n').trim();
+    if (!text) { toast('没有可导入的 Markdown 内容', true); return; }
+    let src = '';
+    if (mdMode) {
+      src = mdSource.value.replace(/\s+$/, '') + '\n\n';
+    } else {
+      const clone = editor.cloneNode(true);
+      const t = clone.querySelector(':scope > .doc-title');
+      if (t) t.remove();
+      const hasBody = !!clone.textContent.trim();
+      if (hasBody) {
+        if (!confirm('当前笔记已有内容：导入会把现有内容转为 Markdown 并接在其后，是否继续？')) return;
+        src = RichNotesExport.toMarkdown(clone, firstBlockText()) + '\n\n';
+      }
+    }
+    enterMdMode(mdView, src + text + '\n');
+    setDirty(true);
+    toast('已导入 Markdown：' + label);
+  }
+
+  $('#btnMdEdit').addEventListener('click', () => enterMdMode('edit'));
+  $('#btnMdPreview').addEventListener('click', () => enterMdMode('preview'));
+  $('#btnMdSplit').addEventListener('click', () => enterMdMode('split'));
+  $('#btnMdExit').addEventListener('click', exitMdMode);
+  $('#btnMdImport').addEventListener('click', () => $('#mdImportInput').click());
+  $('#mdImportInput').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      importMarkdownText(await f.text(), f.name);
+    } catch (err) {
+      toast('读取文件失败：' + err.message, true);
+    }
+  });
+  mdSource.addEventListener('input', () => { setDirty(true); scheduleMdRender(); });
+  mdPane.addEventListener('dragover', (e) => e.preventDefault());
+  mdPane.addEventListener('drop', (e) => {
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (!files || !files.length) return;
+    e.preventDefault();
+    handleIncomingFiles([...files]);
+  });
+
   /* ---------- 打开 / 新建 / 保存 / 删除 ---------- */
 
   // 标题与正文首行合一（类 macOS 备忘录）：标题行是正文第一个块（.doc-title），
@@ -679,8 +852,14 @@
     if (!confirmIfDirty()) return;
     currentNote = n;
     newNoteDefaultTitle = null;
+    mdExitBackup = null;
+    mdEnter = null;
     editor.innerHTML = n.html || '';
-    setTitleLine(n.title);
+    // Markdown 笔记（存有 md 源码）回到 Markdown 模式；标题由首个 # 标题/首行承担，不再注入标题行
+    const hasMd = typeof n.md === 'string' && !!n.md;
+    if (hasMd) enterMdMode(mdView, n.md);
+    else leaveMdUi();
+    if (!hasMd) setTitleLine(n.title);
     meta = { project: projOf(n), group: groupOf(n), pinned: !!n.pinned };
     refreshMetaOptions();
     syncPinButton();
@@ -696,9 +875,18 @@
     if (!confirmIfDirty()) return;
     currentNote = null;
     editor.innerHTML = '';
-    // 默认标题（「11月3日 14:30」）注入为首行，新建笔记不再无标题
+    mdExitBackup = null;
+    mdEnter = null;
+    // 默认标题（「11月3日 14:30」）注入为首行，新建笔记不再无标题；
+    // Markdown 模式下保持源码形态（# 默认标题），渲染后首个 h1 即标题
     newNoteDefaultTitle = defaultNoteTitle();
-    setTitleLine(newNoteDefaultTitle);
+    if (mdMode) {
+      mdSource.value = '# ' + newNoteDefaultTitle + '\n\n';
+      renderMdNow();
+    } else {
+      leaveMdUi();
+      setTitleLine(newNoteDefaultTitle);
+    }
     // 新笔记继承当前所在的项目/分组，便于连续记录；置顶状态重置
     meta = { project: meta.project || DEFAULT_PROJECT, group: meta.group || DEFAULT_GROUP, pinned: false };
     refreshMetaOptions();
@@ -709,11 +897,13 @@
     statusText.textContent = '新笔记（未保存）';
     updateWordCount();
     filterAndRender();
-    focusTitleLineEnd(); // 光标落标题行末尾：可续写标题，回车进入正文
+    if (mdMode) mdSource.focus();
+    else focusTitleLineEnd(); // 光标落标题行末尾：可续写标题，回车进入正文
   }
 
   async function saveNote() {
-    const title = firstBlockText(); // 正文首行即标题
+    if (mdMode) renderMdNow(); // 先把最新源码同步进编辑器，再走统一保存链路
+    const title = firstBlockText(); // 正文首行即标题（Markdown 笔记 = 首个 # 标题或首行）
     const text = editor.textContent.trim();
     // 剥离标题行后的正文（新笔记仅有未改动的默认标题、零正文时视为空笔记）
     const bodyClone = editor.cloneNode(true);
@@ -733,6 +923,7 @@
       id: currentNote ? currentNote.id : crypto.randomUUID(),
       title,
       html: editor.innerHTML,
+      md: mdMode ? mdSource.value : null, // Markdown 笔记的源码；富文本笔记为 null
       text,
       project: (meta.project || '').trim() || DEFAULT_PROJECT,
       group: (meta.group || '').trim() || DEFAULT_GROUP,
@@ -774,6 +965,9 @@
       toast('已删除');
       currentNote = null;
       editor.innerHTML = '';
+      mdExitBackup = null;
+      mdEnter = null;
+      leaveMdUi();
       meta = { project: DEFAULT_PROJECT, group: DEFAULT_GROUP, pinned: false };
       refreshMetaOptions();
       syncPinButton();
@@ -832,18 +1026,25 @@
   }
 
   function exportHtml() {
+    if (mdMode) renderMdNow(); // 导出前把最新源码同步进编辑器
     const title = firstBlockText() || '未命名笔记';
     downloadBlob(new Blob([buildNoteDocument(title)], { type: 'text/html;charset=utf-8' }), title + '.html');
     toast('已导出 HTML 文件');
   }
 
   function exportMarkdown() {
+    if (mdMode) renderMdNow();
     const title = firstBlockText() || '未命名笔记';
-    // 剥离标题行后导出正文（toMarkdown 会自行拼 # 标题，避免重复）
-    const clone = editor.cloneNode(true);
-    const t = clone.querySelector(':scope > .doc-title');
-    if (t) t.remove();
-    let md = RichNotesExport.toMarkdown(clone, title);
+    let md;
+    if (mdMode) {
+      md = mdSource.value; // Markdown 模式直接导出源码，不经 HTML 往返（表格等语法零损耗）
+    } else {
+      // 剥离标题行后导出正文（toMarkdown 会自行拼 # 标题，避免重复）
+      const clone = editor.cloneNode(true);
+      const t = clone.querySelector(':scope > .doc-title');
+      if (t) t.remove();
+      md = RichNotesExport.toMarkdown(clone, title);
+    }
     for (const a of attachments) {
       const safeName = String(a.name || '附件').replace(/[()<>]/g, ' ');
       md += '\n📎 附件：[' + safeName + '](<' + a.data + '>)（' + fmtSize(a.size || 0) + '）\n';
@@ -853,6 +1054,7 @@
   }
 
   function exportPdf() {
+    if (mdMode) renderMdNow();
     const title = firstBlockText() || '未命名笔记';
     const iframe = document.createElement('iframe');
     iframe.setAttribute('aria-hidden', 'true');

@@ -36,7 +36,7 @@
 
     <section class="editor-pane">
       <div id="toolbar" class="toolbar">
-        <button data-cmd="undo" title="撤销">↺</button>
+        <span class="rich-tools"><button data-cmd="undo" title="撤销">↺</button>
         <button data-cmd="redo" title="重做">↻</button>
         <span class="sep"></span>
         <select id="blockSelect" title="段落格式">
@@ -67,7 +67,12 @@
         <input type="file" id="attachInput" multiple hidden>
         <span class="sep"></span>
         <button data-cmd="insertHorizontalRule" title="分隔线">─ 分隔</button>
-        <button data-cmd="removeFormat" title="清除格式">✕ 格式</button>
+        <button data-cmd="removeFormat" title="清除格式">✕ 格式</button></span>
+        <span class="md-tools">
+          <button id="btnMdEdit" class="md-view-btn" title="Markdown 编辑（源码模式）">✏️ MD 编辑</button>
+          <button id="btnMdPreview" class="md-view-btn" title="Markdown 渲染预览">👁 MD 预览</button>
+          <button id="btnMdSplit" class="md-view-btn" title="Markdown 拆分视图（左编辑右预览）">⇄ MD 拆分</button>
+        </span>
         <span class="toolbar-meta">
           <span class="sep"></span>
           <select id="projectSelect" class="meta-select" title="所属项目"></select>
@@ -77,6 +82,21 @@
       </div>
       <div id="editor" class="editor" contenteditable="true"
            data-placeholder="输入标题，回车换行写正文…支持图片、列表、链接等富文本格式；可直接粘贴或拖入文件"></div>
+      <div id="mdPane" class="md-pane" hidden>
+        <div class="md-head">
+          <span class="md-badge">Markdown</span>
+          <span class="md-hint">支持 # 标题 / **加粗** / 列表 / 代码块 / 表格 / [链接](url) / 图片 / 任务列表；可直接粘贴 Markdown 文本（自动识别）或 .md 文件</span>
+          <button id="btnMdImport" class="btn ghost md-head-btn" type="button">📂 导入 .md</button>
+          <input type="file" id="mdImportInput" accept=".md,.markdown,.mkd,.mdown,text/markdown,text/plain" hidden>
+          <button id="btnMdExit" class="btn ghost md-head-btn" type="button"
+                  title="退出 Markdown：渲染结果保留为富文本正文（保存后生效）">退出 Markdown</button>
+        </div>
+        <div id="mdSplit" class="md-split" data-view="split">
+          <textarea id="mdSource" class="md-source" spellcheck="false"
+                    placeholder="在此编写或粘贴 Markdown 源码…（粘贴 .md 文件内容后自动渲染）"></textarea>
+          <div id="mdPreview" class="editor md-preview" data-placeholder="预览区：Markdown 渲染结果"></div>
+        </div>
+      </div>
       <div id="attachBar" class="attach-bar" hidden>
         <div class="attach-head">📎 附件 <span id="attachCount"></span><span class="attach-hint">（点击文件名可下载）</span></div>
         <div id="attachList" class="attach-list"></div>
