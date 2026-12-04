@@ -1,5 +1,5 @@
-// 存储适配层：根据设置切换「本地 IndexedDB」或「远程 REST 服务器（SQLite）」。
-// 两种模式对外提供完全一致的接口：list / save / remove。
+// 存储适配层：根据设置切换「本地 IndexedDB」「便携 SQLite 文件」或「远程 REST 服务器」。
+// 三种模式对外提供完全一致的接口：list / save / remove。
 (function () {
   'use strict';
 
@@ -57,6 +57,9 @@
     const s = await getSettings();
     if (s.mode === 'remote' && s.serverUrl) {
       return remoteAdapter(String(s.serverUrl).trim().replace(/\/+$/, ''));
+    }
+    if (s.mode === 'file') {
+      return window.SQLiteFileDB.adapter(); // 未连接时抛出带指引的错误，由调用方 toast
     }
     return window.LocalDB;
   }

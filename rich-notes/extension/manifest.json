@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "富文本笔记 (Rich Notes)",
-  "version": "1.7.0",
-  "description": "富文本编辑 + Markdown 双模式：粘贴 Markdown 自动识别渲染（编辑/预览/拆分三视图），数据存浏览器 IndexedDB，也可切换自建 REST 服务器。",
+  "version": "1.8.0",
+  "description": "富文本编辑 + Markdown 双模式 + 三种存储（IndexedDB / 便携 SQLite 文件 / REST 服务器），粘贴 Markdown 自动识别渲染。",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -15,5 +15,8 @@
     "service_worker": "bg.js"
   },
   "permissions": ["storage"],
-  "host_permissions": ["http://*/*", "https://*/*"]
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
 }

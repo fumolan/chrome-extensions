@@ -124,6 +124,21 @@
     <div class="settings">
       <h3>⚙ 存储设置</h3>
       <label><input type="radio" name="mode" value="local" checked> 本地数据库（IndexedDB，无需服务器，开箱即用）</label>
+      <label><input type="radio" name="mode" value="file"> SQLite 文件（便携 .db：任意目录/U 盘，复制文件即带走，可直接用 SQLite 工具查看）</label>
+      <div id="fileRow">
+        <div class="file-btns">
+          <button id="btnPickDb" type="button" class="btn ghost">📂 连接已有数据库文件</button>
+          <button id="btnNewDb" type="button" class="btn ghost">📄 新建数据库文件</button>
+          <button id="btnReconnectDb" type="button" class="btn ghost" hidden>🔑 重新连接</button>
+          <button id="btnDisconnectDb" type="button" class="btn ghost" hidden>断开</button>
+        </div>
+        <div id="fileNameLine" class="file-name-line">未连接数据库文件</div>
+        <div class="migrate-row">
+          <button id="btnImportLocalToDb" type="button" class="btn ghost">⬆ 把本地笔记导入该文件</button>
+          <span class="hint-inline">把 IndexedDB 中的全部笔记写入当前连接的 .db 文件（同 ID 笔记会被本地版本覆盖）</span>
+        </div>
+        <p class="hint">重启浏览器后文件授权可能失效，回这里点一次「🔑 重新连接」即可（Chrome 安全限制：不显示完整路径，仅显示文件名）。</p>
+      </div>
       <label><input type="radio" name="mode" value="remote"> REST 服务器（连接 server/ 目录下的 Node.js + SQLite 服务）</label>
       <div id="serverRow">
         <input id="serverUrl" type="text" placeholder="http://localhost:3001" spellcheck="false">
@@ -139,11 +154,13 @@
         <div class="migrate-row">
           <button id="btnCopyPath" type="button" class="btn ghost">📋 复制数据目录路径</button>
           <button id="btnBackup" type="button" class="btn ghost">⬇ 备份全部笔记（.json）</button>
-          <button id="btnRestore" type="button" class="btn ghost">⬆ 从备份恢复</button>
-          <input type="file" id="restoreInput" accept=".json,application/json" hidden>
+          <button id="btnBackupDb" type="button" class="btn ghost" title="导出标准 SQLite .db 文件：任何 SQLite 工具可查看，换电脑可配合「连接已有数据库文件」或「从备份恢复」续用">⬇ 备份全部笔记（.db 文件）</button>
+          <button id="btnRestore" type="button" class="btn ghost">⬆ 从备份恢复（.json / .db）</button>
+          <input type="file" id="restoreInput" accept=".json,.db,.sqlite,.db3,.sqlite3,application/json,application/octet-stream" hidden>
         </div>
-        <p class="hint">备份文件含全部笔记正文与附件，两种存储模式通用；恢复时同 ID 笔记会被备份版本覆盖。
-        IndexedDB 是数据库内部格式，浏览器运行中直接拷目录不可靠，备份请用上方 JSON 按钮。</p>
+        <p class="hint">备份文件含全部笔记正文与附件，所有存储模式通用；恢复时同 ID 笔记会被备份版本覆盖。
+        .json 体积较大；.db 是标准 SQLite 文件（体积更小、可被 SQLite 工具直接打开）。
+        IndexedDB 是数据库内部格式，浏览器运行中直接拷目录不可靠，备份请用上方两个按钮。</p>
       </div>
       <p class="hint">当前版本：<span id="dlgVersion"></span>（更新日志见项目 CHANGELOG.md）</p>
       <p class="hint">服务器启动方式见项目 README：server 目录下运行 node server.js（需 Node.js 22.5+；SQLite 零依赖，PostgreSQL/MySQL 见 README 多数据库配置）。</p>
@@ -158,6 +175,8 @@
 
   <script src="db.js"></script>
   <script src="storage.js"></script>
+  <script src="vendor/sql-wasm.js"></script>
+  <script src="sqlite.js"></script>
   <script src="md.js"></script>
   <script src="app.js"></script>
 </body>

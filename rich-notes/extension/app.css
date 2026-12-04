@@ -359,6 +359,17 @@ dialog::backdrop { background: rgba(18, 20, 26, .35); }
   border-radius: 8px; font-size: 13px; font-family: inherit; outline: none;
 }
 #serverRow input:focus { border-color: var(--primary); }
+/* SQLite 文件模式（便携 .db）：按钮排 + 连接状态行，缩进与 serverRow 一致 */
+#fileRow { margin: 10px 0 4px 26px; }
+.file-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.file-btns .btn { padding: 6px 10px; font-size: 12.5px; }
+.file-name-line {
+  margin-top: 8px; font-size: 12px; color: var(--muted);
+  background: #f2f0fb; border: 1px solid var(--border);
+  border-radius: 8px; padding: 7px 10px; word-break: break-all;
+}
+.file-name-line.connected { color: var(--text); }
+.file-name-line.connected b { color: var(--primary-dark); }
 .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0 26px; }
 .migrate-row { display: flex; align-items: center; gap: 10px; margin: 10px 0 0 26px; flex-wrap: wrap; }
 .hint-inline { color: #9aa1ad; font-size: 12px; }

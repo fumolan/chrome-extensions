@@ -16,7 +16,7 @@
   const APP_VERSION =
     (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest)
       ? chrome.runtime.getManifest().version
-      : '1.7.0';
+      : '1.8.0';
 
   const editor = $('#editor');
   const listEl = $('#noteList');
@@ -1179,30 +1179,68 @@
 
   async function updateStorageBadge() {
     const s = await NoteStore.getSettings();
-    const where = (s.mode === 'remote' && s.serverUrl) ? '服务器：' + s.serverUrl : '本地数据库 (IndexedDB)';
+    let where;
+    if (s.mode === 'remote' && s.serverUrl) {
+      where = '服务器：' + s.serverUrl;
+    } else if (s.mode === 'file') {
+      const st = await window.SQLiteFileDB.status();
+      where = 'SQLite 文件：' + (st.connected ? st.fileName : '未连接');
+    } else {
+      where = '本地数据库 (IndexedDB)';
+    }
     $('#btnSettings').title = '存储设置（' + where + '）';
   }
 
-  function updateServerRow() {
-    const isRemote = document.querySelector('input[name="mode"]:checked').value === 'remote';
-    $('#serverRow').style.opacity = isRemote ? '1' : '.45';
-    $('#serverUrl').disabled = !isRemote;
-    $('#btnTestServer').disabled = !isRemote;
+  // 三种存储模式的弹窗行显示：本地（无行）/ SQLite 文件（fileRow）/ REST 服务器（serverRow）
+  async function updateModeRow() {
+    const mode = document.querySelector('input[name="mode"]:checked').value;
+    $('#serverRow').style.opacity = mode === 'remote' ? '1' : '.45';
+    $('#serverUrl').disabled = mode !== 'remote';
+    $('#btnTestServer').disabled = mode !== 'remote';
+    $('#fileRow').style.opacity = mode === 'file' ? '1' : '.45';
+    if (mode !== 'file') { $('#fileRow').hidden = true; return; }
+    $('#fileRow').hidden = false;
+    const st = await window.SQLiteFileDB.status();
+    $('#btnReconnectDb').hidden = !(st.hasSavedHandle && !st.connected);
+    $('#btnDisconnectDb').hidden = !st.connected;
+    $('#btnImportLocalToDb').disabled = !st.connected;
+    const line = $('#fileNameLine');
+    if (st.connected) {
+      line.className = 'file-name-line connected';
+      line.innerHTML = '当前连接：<b>' + escapeHtml(st.fileName) + '</b>（笔记实时写入该文件，复制文件即可备份/带走）';
+    } else if (st.hasSavedHandle) {
+      line.className = 'file-name-line';
+      line.textContent = '上次使用的「' + st.savedName + '」需要重新授权：点击「🔑 重新连接」';
+    } else {
+      line.className = 'file-name-line';
+      line.textContent = '未连接数据库文件：连接已有 .db 或新建一个';
+    }
+  }
+
+  function currentMode() {
+    return document.querySelector('input[name="mode"]:checked').value;
+  }
+
+  // 按当前弹窗选择的模式写设置并刷新徽标（连接/断开/新建文件后调用）
+  async function saveModeSetting() {
+    const serverUrl = $('#serverUrl').value.trim().replace(/\/+$/, '');
+    await NoteStore.setSettings({ mode: currentMode(), serverUrl });
+    await updateStorageBadge();
   }
 
   $('#btnSettings').addEventListener('click', async () => {
     const s = await NoteStore.getSettings();
     const dlg = $('#settingsDialog');
-    const mode = s.mode === 'remote' ? 'remote' : 'local';
+    const mode = s.mode === 'remote' ? 'remote' : (s.mode === 'file' ? 'file' : 'local');
     dlg.querySelector('input[name="mode"][value="' + mode + '"]').checked = true;
     $('#serverUrl').value = s.serverUrl || 'http://localhost:3001';
-    updateServerRow();
-    renderStorageLocation(s);
+    await updateModeRow();
+    await renderStorageLocation(s);
     dlg.showModal();
   });
 
   document.querySelectorAll('input[name="mode"]').forEach((r) =>
-    r.addEventListener('change', updateServerRow));
+    r.addEventListener('change', () => { updateModeRow(); }));
 
   $('#btnTestServer').addEventListener('click', async () => {
     const url = $('#serverUrl').value.trim().replace(/\/+$/, '');
@@ -1214,6 +1252,92 @@
       else toast('服务器响应异常', true);
     } catch (e) {
       toast('无法连接：' + e.message, true);
+    }
+  });
+
+  /* ---------- SQLite 文件模式（便携 .db：连接 / 新建 / 重连 / 断开 / 导入） ---------- */
+
+  $('#btnPickDb').addEventListener('click', async () => {
+    try {
+      const name = await window.SQLiteFileDB.connectWithPicker();
+      document.querySelector('input[name="mode"][value="file"]').checked = true;
+      await saveModeSetting();
+      await updateModeRow();
+      toast('已连接 SQLite 文件：' + name);
+      refreshList();
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // 用户取消了文件选择框
+      toast('连接失败：' + (e.message || e), true);
+    }
+  });
+
+  $('#btnNewDb').addEventListener('click', async () => {
+    try {
+      const name = await window.SQLiteFileDB.createNew();
+      document.querySelector('input[name="mode"][value="file"]').checked = true;
+      await saveModeSetting();
+      await updateModeRow();
+      toast('已新建并连接：' + name);
+      refreshList();
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      toast('新建失败：' + (e.message || e), true);
+    }
+  });
+
+  $('#btnReconnectDb').addEventListener('click', async () => {
+    try {
+      const name = await window.SQLiteFileDB.reconnectWithPermission();
+      document.querySelector('input[name="mode"][value="file"]').checked = true;
+      await saveModeSetting();
+      await updateModeRow();
+      toast('已重新连接：' + name);
+      refreshList();
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      toast('重新连接失败：' + (e.message || e), true);
+    }
+  });
+
+  $('#btnDisconnectDb').addEventListener('click', async () => {
+    await window.SQLiteFileDB.disconnect();
+    document.querySelector('input[name="mode"][value="local"]').checked = true;
+    await saveModeSetting();
+    await updateModeRow();
+    toast('已断开：数据仍保留在原 .db 文件，可随时重新连接');
+  });
+
+  // 本地 IndexedDB 笔记 → 当前连接的 SQLite 文件（同 ID 覆盖，导入前确认）
+  $('#btnImportLocalToDb').addEventListener('click', async () => {
+    const st = await window.SQLiteFileDB.status();
+    if (!st.connected) { toast('请先连接或新建数据库文件', true); return; }
+    let local;
+    try {
+      local = await window.LocalDB.list('');
+    } catch (e) {
+      toast('读取本地笔记失败：' + e.message, true);
+      return;
+    }
+    if (!local.length) { toast('本地 IndexedDB 没有笔记可导入'); return; }
+    let fileNotes = [];
+    try { fileNotes = await window.SQLiteFileDB.adapter().list(''); } catch { /* 读不出来按空文件处理 */ }
+    const fileIds = new Set(fileNotes.map((n) => n.id));
+    const overlap = local.filter((n) => fileIds.has(n.id)).length;
+    const msg = '将把本地 ' + local.length + ' 条笔记写入「' + st.fileName + '」：新增 ' +
+      (local.length - overlap) + ' 条、覆盖现有 ' + overlap + ' 条，是否继续？';
+    if (!confirm(msg)) return;
+    const btn = $('#btnImportLocalToDb');
+    btn.disabled = true;
+    btn.textContent = '导入中…';
+    try {
+      const n = await window.SQLiteFileDB.importNotes(local);
+      toast('导入完成：' + n + ' 条笔记已写入 ' + st.fileName);
+      refreshList();
+    } catch (e) {
+      toast('导入失败：' + (e.message || e), true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '⬆ 把本地笔记导入该文件';
     }
   });
 
@@ -1294,9 +1418,19 @@
   }
 
   // 弹窗打开时按当前存储模式渲染位置说明；本地模式同时准备可复制的完整路径
-  function renderStorageLocation(s) {
+  async function renderStorageLocation(s) {
     const el = $('#storagePathLine');
     const btnCopy = $('#btnCopyPath');
+    if (s.mode === 'file') {
+      const st = await window.SQLiteFileDB.status();
+      el.innerHTML = '当前保存到：<b>SQLite 数据库文件</b>' +
+        (st.connected ? '（<code>' + escapeHtml(st.fileName) + '</code>）' : '（未连接，在上方「SQLite 文件」区连接）') + '<br>' +
+        '直接复制该文件即可备份或带走（U 盘 / 网盘 / 换电脑打开同一文件即可续用），任何 SQLite 工具都能查看；' +
+        '表结构与 server 模式一致，将来也可改作 REST 服务器的 <code>DB_FILE</code><br>' +
+        '<span class="hint-inline">Chrome 安全限制不暴露完整路径；重启浏览器后如提示未授权，在上方点「🔑 重新连接」</span>';
+      btnCopy.hidden = true;
+      return;
+    }
     if (s.mode === 'remote' && s.serverUrl) {
       el.innerHTML = '当前保存到：<b>REST 服务器</b>（' + escapeHtml(s.serverUrl) + '）<br>' +
         '数据库文件 <code>notes.db</code> 在运行 <code>node server.js</code> 的 server 目录下' +
@@ -1374,14 +1508,21 @@
   }
 
   async function runRestore(file) {
-    let text;
+    // 按文件内容识别格式：SQLite 文件头（"SQLite format 3\0"）走 .db 解析，否则按 JSON
+    let buf;
     try {
-      text = await file.text();
+      buf = await file.arrayBuffer();
     } catch (e) {
       toast('读取备份文件失败：' + e.message, true);
       return;
     }
-    const r = parseBackup(text);
+    const head = new TextDecoder().decode(new Uint8Array(buf, 0, 16));
+    let r;
+    if (head.startsWith('SQLite format 3')) {
+      r = await window.SQLiteFileDB.readNotesFromBytes(new Uint8Array(buf));
+    } else {
+      r = parseBackup(new TextDecoder().decode(buf));
+    }
     if (!r.ok) { toast(r.error, true); return; }
     if (!r.notes.length) { toast('备份文件里没有可导入的笔记'); return; }
     let existing = [];
@@ -1407,6 +1548,47 @@
   }
 
   $('#btnBackup').addEventListener('click', runBackup);
+
+  // .db 备份：当前存储的全部笔记 → 标准 SQLite 文件，另存到用户指定位置（含 U 盘）
+  async function runBackupDb() {
+    let notes;
+    try {
+      notes = await NoteStore.list('');
+    } catch (e) {
+      toast('读取笔记失败：' + e.message, true);
+      return;
+    }
+    if (!notes.length) { toast('当前存储里没有笔记可备份'); return; }
+    let bytes;
+    try {
+      bytes = await window.SQLiteFileDB.buildDbBytes(notes);
+    } catch (e) {
+      toast('生成 .db 备份失败：' + (e.message || e), true);
+      return;
+    }
+    const d = new Date();
+    const p = (v) => String(v).padStart(2, '0');
+    const name = 'rich-notes-backup-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) +
+      '-' + p(d.getHours()) + p(d.getMinutes()) + '.db';
+    if (typeof window.showSaveFilePicker === 'function') {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: name,
+          types: [{ description: 'SQLite 数据库（Rich Notes 备份）', accept: { 'application/octet-stream': ['.db'] } }],
+        });
+        const writable = await handle.createWritable();
+        try { await writable.write(bytes); } finally { await writable.close(); }
+        toast('已备份 ' + notes.length + ' 条笔记到 ' + (handle.name || name));
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // 用户取消另存
+        /* 另存失败则落到下方下载兜底 */
+      }
+    }
+    downloadBlob(new Blob([bytes], { type: 'application/octet-stream' }), name);
+    toast('已备份 ' + notes.length + ' 条笔记（.db，已保存到下载目录）');
+  }
+  $('#btnBackupDb').addEventListener('click', runBackupDb);
   $('#btnRestore').addEventListener('click', () => $('#restoreInput').click());
   $('#restoreInput').addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
@@ -1476,7 +1658,14 @@
   refreshMetaOptions();
   syncPinButton();
   renderAttachments();
-  updateStorageBadge();
-  refreshList();
+  // SQLite 文件模式：先静默重连（授权期内自动接上），再拉列表；失败由 refreshList 统一 toast
+  (async () => {
+    try {
+      const s = await NoteStore.getSettings();
+      if (s.mode === 'file') await window.SQLiteFileDB.reconnectIfGranted();
+    } catch { /* 重连失败按未连接处理 */ }
+    updateStorageBadge();
+    refreshList();
+  })();
   updateWordCount();
 })();
