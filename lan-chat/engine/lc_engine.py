@@ -118,6 +118,10 @@ class Engine:
         self.lock = threading.Lock()
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:  # 不加这个，向 255.255.255.255 / x.x.x.255 发送会直接 EACCES（自动发现失效）
+            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        except Exception:
+            pass
         try:  # macOS 默认 UDP 收缓冲只有 ~9KB，必须调大才能收较大的分片包
             self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 512 * 1024)
         except Exception:
@@ -189,8 +193,8 @@ class Engine:
     def send_udp(self, ip, port, text):
         try:
             self.sock.sendto(text.encode("utf-8"), (ip, int(port) or PORT))
-        except Exception:
-            pass
+        except OSError as e:
+            trace("sendto %s:%s 失败: %s" % (ip, port, e))
 
     def announce(self, ip=None, port=None):
         line = "ENTER|%s|%s|%s|%d" % (PROTO, self.uid, self.name, PORT)
