@@ -51,6 +51,9 @@
 - 引擎随 Chrome 启动；Chrome 完全退出后你的在线状态消失，再次打开会自动重新上线
 - 默认 UDP 端口 2425（飞鸽传书同款）。被占用时可改：启动前设环境变量 `LC_PORT`
   （Windows 可在 `tools/lc_engine_host.bat` 里加一行 `set LC_PORT=2426`）
+- **Chrome 报「Native host has exited.」？** 新版 Chrome 不再直接 exec 脚本宿主，
+  安装脚本会自动把 `engine/launcher.c` 编译成二进制启动器（需要 Xcode 命令行工具，
+  装 python3 时一般已具备）；重跑一次安装脚本即可
 - 图片像素数据本地只保留最近 30 张（更早的自动清理，气泡里会显示"已清理"），需要永久保存请点「保存」
 - 需要 Python 3（macOS 自带；Windows 需安装一次 Python）
 - 数据只在局域网内传输；同网段设备能看到你的设备名与 IP，介意可改名

@@ -10,6 +10,16 @@ EXT_DIR="$ROOT/extension"
 HOST_NAME="com.lanchat.host"
 chmod +x "$ENGINE" 2>/dev/null || true
 
+# 新版 Chrome（≥150）不再直接 exec 脚本类型的原生宿主（会报 Native host has exited.），
+# 所以优先把 launcher.c 编译成二进制启动器；编译失败则退回脚本路径
+HOST_PATH="$ENGINE"
+LAUNCHER="$ROOT/engine/lc_host_launcher"
+if command -v clang >/dev/null 2>&1; then
+  if clang -O2 -DEnginePy="\"$ENGINE\"" -o "$LAUNCHER" "$ROOT/engine/launcher.c" 2>/dev/null; then
+    HOST_PATH="$LAUNCHER"
+  fi
+fi
+
 ORIGINS=()
 if [ -d "$EXT_DIR" ]; then
   # 未打包扩展的 ID = 扩展目录绝对路径的 SHA256 前 32 位（0-f 映射为 a-p）
@@ -45,7 +55,7 @@ cat > "$MANIFEST" <<EOF
 {
   "name": "$HOST_NAME",
   "description": "LAN Chat network engine",
-  "path": "$ENGINE",
+  "path": "$HOST_PATH",
   "type": "stdio",
   "allowed_origins": $ORIGINS_JSON
 }

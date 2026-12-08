@@ -13,9 +13,9 @@ function broadcast(ev) {
   chrome.runtime.sendMessage({ lc: 1, kind: 'event', ...ev }).catch(() => {});
 }
 
-function setEngine(state, reason) {
-  chrome.storage.local.set({ engine: { state, reason: reason || '' } });
-  broadcast({ ev: 'engine', state, reason: reason || '' });
+function setEngine(state, reason, raw) {
+  chrome.storage.local.set({ engine: { state, reason: reason || '', raw: raw || '' } });
+  broadcast({ ev: 'engine', state, reason: reason || '', raw: raw || '' });
 }
 
 function friendlyReason(raw) {
@@ -32,7 +32,7 @@ function ensureEngine() {
     port = chrome.runtime.connectNative(ENGINE_NAME);
   } catch (e) {
     port = null;
-    setEngine('down', friendlyReason(String(e && e.message || e)));
+    setEngine('down', friendlyReason(String(e && e.message || e)), String(e && e.message || e));
     return;
   }
   port.onMessage.addListener(onEngineMessage);
@@ -40,7 +40,7 @@ function ensureEngine() {
     const err = (p && p.error && p.error.message)
       || (chrome.runtime.lastError && chrome.runtime.lastError.message);
     port = null;
-    setEngine('down', friendlyReason(err));
+    setEngine('down', friendlyReason(err), err);
     markAllPeersOffline().then(() => broadcast({ ev: 'peers' }));
     clearTimeout(retryTimer);
     retryTimer = setTimeout(ensureEngine, 10000);

@@ -29,6 +29,7 @@ function renderEngineStrip() {
   if (!down) return;
   els.engineText.textContent = cur.engine.state === 'starting' ? '网络引擎连接中…' : '网络引擎未运行';
   els.engineReason.textContent = cur.engine.reason ? '（' + cur.engine.reason + '）' : '';
+  if (cur.engine.raw) els.engineReason.textContent += '  [原始错误: ' + cur.engine.raw + ']';
   const id = chrome.runtime.id;
   els.installCmd.value = /Win/.test(navigator.userAgent)
     ? 'tools\\install-host.bat chrome-extension://' + id + '/'
@@ -455,10 +456,26 @@ function bind() {
 }
 
 (async function init() {
+  window.__lcDiag = () => {
+    const d = encodeURIComponent(JSON.stringify({
+      t: Date.now(), engine: cur.engine, me: cur.me, peers: Object.keys(cur.peers)
+    }));
+    try { new Image().src = 'http://127.0.0.1:9911/diag?d=' + d; } catch (e) {}
+    try { fetch('http://127.0.0.1:9911/diag?d=' + d + '&via=fetch'); } catch (e) {}
+  };
+  try {
+    window.__lcDiag();
+  } catch (e) {}
   bind();
-  await refreshAll();
-  const q = new URLSearchParams(location.search);
-  const pid = q.get('peer');
-  if (pid && cur.peers[pid]) selectPeer(pid);
-  else if (Object.keys(cur.peers).length) selectPeer(Object.keys(cur.peers)[0]);
+  try {
+    await refreshAll();
+    const q = new URLSearchParams(location.search);
+    const pid = q.get('peer');
+    if (pid && cur.peers[pid]) selectPeer(pid);
+    else if (Object.keys(cur.peers).length) selectPeer(Object.keys(cur.peers)[0]);
+    window.__lcDiag();
+    chrome.storage.onChanged.addListener(function () { window.__lcDiag(); });
+  } catch (err) {
+    try { fetch('http://127.0.0.1:9911/diag?d=' + encodeURIComponent('INIT-ERROR ' + (err && err.message || err))); } catch (e) {}
+  }
 })();

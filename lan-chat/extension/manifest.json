@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "局域网畅聊 · 自动发现（飞秋式）",
   "short_name": "局域网畅聊",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "同一局域网设备自动互相发现，互发网址与消息，像飞秋一样。点对点直传，无服务器，不经外网。",
   "permissions": ["storage", "unlimitedStorage", "tabs", "alarms", "contextMenus", "notifications", "nativeMessaging"],
   "background": {

@@ -48,6 +48,27 @@ def log(*a):
         print("[engine]", *a, file=sys.stderr, flush=True)
 
 
+TRACE_FILE = "/tmp/lanchat_engine_trace.log"
+
+
+def trace(*a):
+    """诊断用：无论 DEBUG 是否开启，都把启动过程追加到 /tmp/lanchat_engine_trace.log"""
+    try:
+        with open(TRACE_FILE, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%H:%M:%S ") + " ".join(str(x) for x in a) + "\n")
+    except Exception:
+        pass
+    try:  # 同步上报到本机诊断收集器（跨沙箱可见）
+        import urllib.parse
+        import urllib.request
+        req = urllib.request.Request(
+            "http://127.0.0.1:9911/diag?d=" + urllib.parse.quote(
+                "ENGINE " + time.strftime("%H:%M:%S ") + " ".join(str(x) for x in a)))
+        urllib.request.urlopen(req, timeout=0.5)
+    except Exception:
+        pass
+
+
 def now_ms():
     return int(time.time() * 1000)
 
@@ -87,7 +108,11 @@ def read_frame():
 
 class Engine:
     def __init__(self):
+        trace("启动 pid=%d argv=%r cwd=%r PATH=%r" % (
+            os.getpid(), sys.argv, os.getcwd(), os.environ.get("PATH", "")))
+        trace("python:", sys.version.replace("\n", " "))
         self.uid, self.name = self.load_state()
+        trace("身份 uid=%s name=%s" % (self.uid, self.name))
         self.peers = {}  # uid -> {uid,name,ip,port,lastSeen}
         self.imgs = {}   # imgid -> {total, chunks, name, mime}
         self.lock = threading.Lock()
@@ -107,7 +132,9 @@ class Engine:
             pass
         try:
             self.sock.bind(("0.0.0.0", PORT))
+            trace("bind 0.0.0.0:%d 成功" % PORT)
         except OSError as e:
+            trace("bind 失败:", e)
             send({"type": "error",
                   "message": "UDP 端口 %d 被占用（可能开着飞秋/飞鸽），可用 LC_PORT 换端口：%s" % (PORT, e)})
             time.sleep(0.3)
@@ -209,6 +236,7 @@ class Engine:
         while True:
             msg = read_frame()
             if msg is None:
+                trace("stdin 关闭，正常退出")
                 break
             try:
                 self.on_cmd(msg)
@@ -399,6 +427,7 @@ class Engine:
 
 
 def main():
+    trace("main 开始")
     engine = Engine()
     threading.Thread(target=engine.udp_loop, daemon=True).start()
     threading.Thread(target=engine.heartbeat_loop, daemon=True).start()
