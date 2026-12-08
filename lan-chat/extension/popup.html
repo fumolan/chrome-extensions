@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>局域网畅聊</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <span class="title">💬 局域网畅聊</span>
+    <span id="onlineInfo" class="sub"></span>
+    <button id="openChat" class="mini primary">聊天室</button>
+  </div>
+  <div id="peers" class="peers"></div>
+  <div class="sendrow">
+    <select id="to"></select>
+    <button id="curBtn" class="ghost" title="填入当前标签页网址">当前页</button>
+  </div>
+  <div class="sendrow mt6">
+    <input id="text" placeholder="粘贴网址或输入文字…">
+    <button id="sendBtn" class="primary">发送</button>
+  </div>
+  <div class="foot">
+    <span class="tip">🔒 点对点直传 · 无服务器</span>
+    <span id="toast" class="toast"></span>
+  </div>
+</div>
+<script src="shared.js"></script>
+<script src="demo.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

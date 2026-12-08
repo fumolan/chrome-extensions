@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>局域网畅聊</title>
+<link rel="stylesheet" href="chat.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">💬 局域网畅聊<span class="spacer"></span><button id="gearBtn" class="gear" title="设置">⚙</button></div>
+  <div id="mePane" class="mepane hidden">
+    <label>我的名字（对方看到的就是它）</label>
+    <div class="merow"><input id="meInput" maxlength="30"><button id="meSave" class="btn primary">保存</button></div>
+    <label class="mt8">手动添加设备 IP（跨网段/AP隔离时用）</label>
+    <div class="merow"><input id="ipInput" placeholder="例如 192.168.1.23"><button id="ipAdd" class="btn">添加</button></div>
+  </div>
+  <button id="addIpBtn" class="addBtn">＋ 手动添加 IP</button>
+  <div id="peerlist" class="peerlist"></div>
+  <div class="sidefoot">🔒 自动发现 · 点对点直传<br>无服务器 · 不经外网</div>
+</aside>
+<main class="main">
+  <div id="engineStrip" class="enginestrip hidden">
+    <div class="es-head">⚠️ <b id="engineText">网络引擎未运行</b><span id="engineReason" class="es-reason"></span></div>
+    <div class="es-body">
+      <div>每台电脑只需一次：打开本插件所在文件夹 → <b>tools</b> → 双击 <b>install-host.command</b>（Windows 双击 <b>install-host.bat</b>）→ 完全重启浏览器。<br>若自动注册没生效，在终端运行下面这条命令（已带本扩展 ID）：</div>
+      <div class="cmdrow"><input id="installCmd" readonly><button id="copyCmd" class="btn">复制命令</button></div>
+    </div>
+  </div>
+  <div id="empty" class="empty">
+    <div class="emptyIcon">📡</div>
+    <div id="emptyTitle">正在搜索局域网设备…</div>
+    <div id="emptySub" class="emptySub"></div>
+  </div>
+  <div id="chat" class="chatwrap hidden">
+    <div class="chead">
+      <span id="cName" class="nm"></span>
+      <span class="st"><span class="dot" id="cDot"></span><span id="cStText"></span></span>
+    </div>
+    <div id="msgs" class="msgs"></div>
+    <div class="inputbar">
+      <button id="emojiBtn" class="curBtn" title="表情">😊</button>
+      <button id="imgBtn" class="curBtn" title="发送图片">🖼</button>
+      <input type="file" id="imgInput" accept="image/*" class="hidden">
+      <button id="curBtn" class="curBtn" title="填入当前标签页的网址">当前页</button>
+      <textarea id="input" rows="1" placeholder="输入消息或粘贴网址，Enter 发送，Shift+Enter 换行"></textarea>
+      <button id="sendBtn" class="sendBtn">发送</button>
+    </div>
+    <div id="emojiPanel" class="emojipanel hidden">
+      <div id="emojiTabs" class="emojitabs"></div>
+      <div id="emojiGrid" class="emojigrid"></div>
+    </div>
+  </div>
+</main>
+<div id="toast" class="toastbox"></div>
+<script src="shared.js"></script>
+<script src="demo.js"></script>
+<script src="chat.js"></script>
+</body>
+</html>

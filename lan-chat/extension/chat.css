@@ -1,0 +1,93 @@
+html, body { height: 100%; }
+body {
+  margin: 0; display: flex;
+  font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #1f2329; background: #fff;
+}
+.hidden { display: none !important; }
+.spacer { flex: 1; }
+
+/* ---------- 侧边栏 ---------- */
+.sidebar { width: 232px; flex: none; display: flex; flex-direction: column; background: #f7f8fa; border-right: 1px solid #e5e6eb; }
+.brand { padding: 14px 12px 8px; font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+.gear { border: none; background: none; cursor: pointer; font-size: 14px; color: #4e5969; padding: 2px 6px; border-radius: 6px; }
+.gear:hover { background: #e5e6eb; }
+.mepane { padding: 4px 12px 10px; border-bottom: 1px solid #e5e6eb; }
+.mepane label { font-size: 11px; color: #86909c; display: block; margin: 6px 0 4px; }
+.merow { display: flex; gap: 6px; }
+.merow input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid #c9cdd4; border-radius: 7px; font: inherit; }
+.mt8 { margin-top: 8px; }
+.addBtn { margin: 8px 12px; padding: 8px; border: 1px dashed #b8c3d0; border-radius: 8px; background: transparent; color: #3370ff; cursor: pointer; font: inherit; }
+.addBtn:hover { background: #eff4ff; border-color: #3370ff; }
+.peerlist { flex: 1; overflow: auto; }
+.peer { display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; }
+.peer:hover { background: #eff1f4; }
+.peer.active { background: #e1eaff; }
+.peer .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { background: #f53f3f; color: #fff; border-radius: 9px; font-size: 11px; padding: 0 6px; line-height: 16px; }
+.sidefoot { padding: 10px 12px; font-size: 11px; color: #86909c; border-top: 1px solid #e5e6eb; line-height: 1.7; }
+
+/* ---------- 引擎提示条 ---------- */
+.enginestrip { flex: none; background: #fff7e8; border-bottom: 1px solid #ffd591; padding: 10px 16px; font-size: 12px; color: #874d00; line-height: 1.7; }
+.es-head { font-size: 13px; margin-bottom: 4px; }
+.es-reason { color: #d46b08; margin-left: 6px; }
+.cmdrow { display: flex; gap: 8px; margin-top: 6px; }
+.cmdrow input { flex: 1; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 6px 8px; border: 1px solid #ffd591; border-radius: 7px; background: #fffbe6; color: #874d00; }
+.cmdrow .btn { flex: none; }
+
+/* ---------- 主区 ---------- */
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #86909c; gap: 8px; }
+.emptyIcon { font-size: 44px; }
+.emptySub { font-size: 12px; }
+.chatwrap { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+.chead { height: 52px; flex: none; border-bottom: 1px solid #e5e6eb; display: flex; align-items: center; padding: 0 18px; gap: 10px; }
+.chead .nm { font-weight: 600; font-size: 15px; }
+.st { font-size: 12px; color: #86909c; display: flex; align-items: center; gap: 5px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #c9cdd4; display: inline-block; }
+.dot.on { background: #23c343; }
+
+.msgs { flex: 1; overflow: auto; padding: 16px 22px; background: #f7f8fa; }
+.day { text-align: center; font-size: 12px; color: #86909c; margin: 10px 0; }
+.mrow { display: flex; margin: 7px 0; }
+.mrow.out { justify-content: flex-end; }
+.bubble { max-width: 62%; padding: 8px 12px; border-radius: 10px; background: #fff; border: 1px solid #e5e6eb; word-break: break-all; box-shadow: 0 1px 2px rgba(31,35,41,.05); }
+.mrow.out .bubble { background: #d4e2ff; border-color: #d4e2ff; }
+.bubble a { color: #3370ff; text-decoration: none; }
+.bubble a:hover { text-decoration: underline; }
+.meta { font-size: 11px; color: #86909c; margin-top: 3px; text-align: right; }
+.urlcard { min-width: 230px; }
+.msgimg { display: block; max-width: 240px; max-height: 240px; border-radius: 8px; cursor: zoom-in; }
+.uc-ops a { text-decoration: none; }
+.pruned { color: #86909c; font-size: 12px; }
+.imgoverlay { position: fixed; inset: 0; background: rgba(0,0,0,.78); display: flex; align-items: center; justify-content: center; z-index: 98; cursor: zoom-out; }
+.imgoverlay img { max-width: 92vw; max-height: 92vh; border-radius: 6px; }
+.uc-host { font-weight: 600; }
+.uc-url { font-size: 12px; color: #4e5969; margin: 2px 0 8px; }
+.uc-ops { display: flex; gap: 8px; }
+.uc-ops button { font-size: 12px; padding: 3px 12px; border-radius: 6px; border: 1px solid #c9cdd4; background: #fff; cursor: pointer; }
+.uc-ops button.primary { background: #3370ff; border-color: #3370ff; color: #fff; }
+
+.inputbar { flex: none; border-top: 1px solid #e5e6eb; padding: 10px 14px; display: flex; gap: 10px; align-items: flex-end; background: #fff; }
+#input { flex: 1; resize: none; border: 1px solid #c9cdd4; border-radius: 8px; padding: 8px 10px; font: inherit; max-height: 120px; min-height: 38px; }
+#input:focus { outline: 2px solid #bedaff; border-color: #3370ff; }
+.sendBtn { background: #3370ff; color: #fff; border: none; border-radius: 8px; padding: 8px 18px; font: inherit; cursor: pointer; }
+.sendBtn:hover { background: #2b5fd9; }
+.curBtn { background: #f2f3f5; border: none; border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; color: #4e5969; }
+.curBtn:hover { background: #e5e6eb; }
+.btn { border: 1px solid #c9cdd4; background: #fff; border-radius: 7px; padding: 6px 12px; font: inherit; cursor: pointer; }
+.btn.primary { background: #3370ff; border-color: #3370ff; color: #fff; }
+
+/* ---------- 表情面板 ---------- */
+.emojipanel { position: absolute; left: 14px; bottom: 66px; width: 400px; max-width: calc(100% - 28px); background: #fff; border: 1px solid #e5e6eb; border-radius: 12px; box-shadow: 0 8px 24px rgba(31,35,41,.14); padding: 10px; z-index: 20; }
+.emojitabs { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; }
+.emojitabs button { border: none; background: #f2f3f5; border-radius: 7px; padding: 3px 10px; cursor: pointer; font-size: 16px; line-height: 1.4; }
+.emojitabs button.on { background: #d4e2ff; }
+.emojigrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); max-height: 220px; overflow: auto; }
+.emojigrid button { border: none; background: none; font-size: 20px; padding: 4px 0; cursor: pointer; border-radius: 6px; line-height: 1.4; }
+.emojigrid button:hover { background: #f2f3f5; }
+
+/* ---------- 提示 ---------- */
+.toastbox { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #1d2129; color: #fff; padding: 7px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: .2s; pointer-events: none; z-index: 99; }
+.toastbox.show { opacity: .95; }
+.toastbox.err { background: #f53f3f; }
