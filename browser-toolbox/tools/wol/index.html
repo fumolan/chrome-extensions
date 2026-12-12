@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>局域网唤醒 - 浏览器工具箱</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .fields input {
+      width: 100%; padding: 7px 10px; border: 1px solid var(--line);
+      border-radius: 8px; background: var(--bg); color: var(--fg);
+      font: 13px Consolas, monospace;
+    }
+    .fields input:focus { outline: none; border-color: var(--accent); }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+
+    .mono { font-family: Consolas, monospace; }
+
+    .svc {
+      border: 1px solid var(--line); border-radius: 10px;
+      padding: 12px 14px; font-size: 13px; line-height: 1.8;
+    }
+    .svc.ok   { border-color: var(--ok);   color: var(--ok); }
+    .svc.bad  { border-color: var(--danger); color: var(--danger); }
+    .svc ol { margin: 6px 0 6px 18px; color: var(--fg); }
+    .svc-btns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+
+    .dev {
+      border: 1px solid var(--line); border-radius: 10px;
+      padding: 12px 14px; margin-bottom: 8px;
+    }
+    .dev-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .dev-name { font-weight: 700; }
+    .dev-meta { font-family: Consolas, monospace; font-size: 12.5px; color: var(--muted); }
+    .badge {
+      margin-left: auto; font-size: 11.5px; font-weight: 600;
+      padding: 2px 10px; border-radius: 999px; white-space: nowrap;
+    }
+    .badge.idle    { background: color-mix(in srgb, var(--muted) 15%, transparent); color: var(--muted); }
+    .badge.online  { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+    .badge.offline { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+    .badge.waking  { background: color-mix(in srgb, #d29922 18%, transparent); color: #d29922; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 50% { opacity: .45; } }
+    .dev-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+    .magic {
+      font-family: Consolas, monospace; font-size: 12px; word-break: break-all;
+      background: var(--bg); border: 1px dashed var(--line); border-radius: 8px;
+      padding: 8px 12px; margin-top: 10px; color: var(--accent);
+    }
+    .magic .dim { color: var(--muted); }
+
+    .log {
+      background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+      padding: 10px 12px; font: 12px/1.9 Consolas, monospace;
+      max-height: 220px; overflow-y: auto;
+    }
+    .t-dim { color: var(--muted); }
+    .t-ok { color: var(--ok); } .t-err { color: var(--danger); }
+    .t-warn { color: #d29922; } .t-info { color: var(--accent); }
+
+    .helper-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+    .helper-row input {
+      flex: 1; min-width: 220px; padding: 6px 10px; border: 1px solid var(--line);
+      border-radius: 8px; background: var(--bg); color: var(--fg); font: 12px Consolas, monospace;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="back" href="../../popup/popup.html">← 工具箱</a>
+    <h1>⚡ 局域网唤醒</h1>
+    <span class="ver-tag" id="verTag"></span>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>辅助服务</h2>
+      <span class="muted">浏览器页面没有 UDP 权限，实际发包由本机辅助脚本完成</span>
+    </div>
+    <div class="svc" id="svc">正在检测辅助服务…</div>
+    <div class="helper-row">
+      <input id="helperUrl" placeholder="自定义服务地址，如 http://192.168.1.100:8899（留空=自动扫描本机端口）">
+      <button id="saveUrlBtn">保存地址</button>
+      <button id="clearUrlBtn">清除</button>
+      <button id="rediscoverBtn" class="primary">重新检测</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>添加设备</h2>
+      <span class="muted">设备列表保存在本机（chrome.storage.local）</span>
+    </div>
+    <div class="fields">
+      <div class="field"><label>名称（可选）</label><input id="f-name" placeholder="我的台式机"></div>
+      <div class="field"><label>MAC 地址 *</label><input id="f-mac" placeholder="D8:CB:8A:07:19:72" maxlength="17"></div>
+      <div class="field"><label>IP 地址（可选，用于验证在线）</label><input id="f-ip" placeholder="10.168.1.187"></div>
+      <div class="field"><label>广播地址（留空=自动）</label><input id="f-bc" placeholder="10.168.1.255"></div>
+    </div>
+    <div style="margin-top:10px"><button id="addBtn" class="primary">＋ 添加到设备列表</button></div>
+    <div class="magic" id="magicPreview">输入 MAC 后在此预览魔数</div>
+  </div>
+
+  <div id="status" class="status"></div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>设备列表</h2>
+      <span class="muted">「唤醒并等待」会持续 ping 目标直到上线（最长 90 秒）</span>
+    </div>
+    <div id="devices"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>运行日志</h2>
+      <button id="clearLogBtn" class="btn-sm">清空日志</button>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <details style="margin-top:4px">
+    <summary style="cursor:pointer;font-size:12px;color:var(--muted);width:fit-content">为什么需要辅助脚本？唤醒不了怎么办？</summary>
+    <div style="margin-top:8px;padding:10px 14px;border:1px dashed var(--line);border-radius:8px;font-size:12.5px;line-height:2">
+      <p><strong>为什么要辅助脚本</strong>：浏览器（含扩展）出于安全考虑不开放 UDP 套接字，而唤醒必须发 UDP 广播包。辅助脚本 wol_server.py 是一个纯 Python 标准库单文件，只在本机监听 HTTP（浏览器页面可以访问），收到指令后用系统网卡发魔数；它不连接任何外部服务器。</p>
+      <p><strong>魔数包内容</strong>：6 字节 FF + 目标 MAC 重复 16 次（共 102 字节），UDP 广播到子网广播地址与 255.255.255.255 的 9/7/0 端口，只要目标在同一个二层网络（同一交换机/路由器下）即可收到。</p>
+      <p><strong>唤醒不了的排查</strong>：① 目标机 BIOS/UEFI 未开 Wake on LAN；② Windows 需在网卡属性勾选「允许此设备唤醒计算机」和「只允许魔数包唤醒」；③ 关机后网卡没电（部分主板需开 ErP 兼容/关闭）；④ 无线网卡唤醒需要驱动支持「魔数包唤醒」且系统休眠未断网卡电；⑤ 路由器隔离了广播（AP 隔离），手机热点下无效。</p>
+    </div>
+  </details>
+</div>
+<script src="../diag.js"></script>
+<script src="../registry.js"></script>
+<script src="index.js"></script>
+</body>
+</html>

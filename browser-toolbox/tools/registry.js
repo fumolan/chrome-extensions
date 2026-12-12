@@ -69,5 +69,12 @@ const TOOLS = [
     icon: '🪪',
     desc: '手机自拍证件照：扫码打开网页版，自动抠图换底',
     path: 'tools/idphoto/index.html'
+  },
+  {
+    id: 'wol',
+    name: '局域网唤醒',
+    icon: '⚡',
+    desc: 'Wake-on-LAN 魔数包唤醒局域网设备，ping 确认上线',
+    path: 'tools/wol/index.html'
   }
 ];
