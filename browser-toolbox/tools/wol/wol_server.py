@@ -10,6 +10,7 @@ WLAN 唤醒 (Wake-on-LAN) — 单文件工具
 仅用 Python 标准库，无需安装任何依赖。
 """
 import json
+import os
 import re
 import socket
 import subprocess
@@ -176,6 +177,22 @@ class Handler(BaseHTTPRequestHandler):
             result = wait_online(q.get('ip', [''])[0],
                                  q.get('timeout', ['15'])[0])
             self._send_text(200, result)
+        elif p == '/shortcut':
+            # 提供签名快捷指令下载（手机浏览器直接打开即可导入，无需走公网）
+            fp = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              '唤醒178-signed.shortcut')
+            if os.path.exists(fp):
+                body = open(fp, 'rb').read()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/octet-stream')
+                self.send_header('Content-Disposition',
+                                 'attachment; filename="wake178.shortcut"')
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self._send_json(404, {'ok': False,
+                                      'err': '服务目录下没有 唤醒178-signed.shortcut'})
         else:
             self._send_json(404, {'ok': False, 'err': 'not found'})
 
