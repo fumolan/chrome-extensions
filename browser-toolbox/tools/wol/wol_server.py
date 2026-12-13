@@ -14,6 +14,8 @@ import re
 import socket
 import subprocess
 import sys
+import time
+from urllib.parse import parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8899
@@ -90,6 +92,17 @@ def ping_host(ip):
     except Exception as e:
         return {'ok': False, 'err': str(e)}
 
+def wait_online(ip, timeout):
+    """轮询直到上线或超时。返回 'up' / 'down'（纯文本，方便快捷指令判断）。"""
+    deadline = time.time() + max(1, min(int(timeout), 60))
+    while True:
+        r = ping_host(ip)
+        if r.get('ok') and r.get('alive'):
+            return 'up'
+        if time.time() >= deadline:
+            return 'down'
+        time.sleep(2)
+
 # ---------------------------------------------------------------- HTTP 服务
 
 class Handler(BaseHTTPRequestHandler):
@@ -100,6 +113,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Origin', '*')
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+
+    def _send_text(self, code, text):
+        body = text.encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'text/plain; charset=utf-8')
+        self._cors()
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _send_json(self, code, obj):
         body = json.dumps(obj, ensure_ascii=False).encode('utf-8')
@@ -135,13 +157,25 @@ class Handler(BaseHTTPRequestHandler):
             return {}
 
     def do_GET(self):
-        p = self.path.split('?')[0]
+        p, _, query = self.path.partition('?')
         if p in ('/', '/index.html'):
             self._send_html()
         elif p == '/api/info':
             self._send_json(200, {'ip': detect_local_ip(),
                                   'bc': detect_broadcast(),
                                   'port': ACTUAL_PORT})
+        elif p == '/api/ping':
+            q = parse_qs(query)
+            r = ping_host(q.get('ip', [''])[0])
+            if r.get('ok'):
+                self._send_text(200, 'up' if r.get('alive') else 'down')
+            else:
+                self._send_text(400, 'err: ' + r.get('err', ''))
+        elif p == '/api/wait_online':
+            q = parse_qs(query)
+            result = wait_online(q.get('ip', [''])[0],
+                                 q.get('timeout', ['15'])[0])
+            self._send_text(200, result)
         else:
             self._send_json(404, {'ok': False, 'err': 'not found'})
 
@@ -464,6 +498,17 @@ function watchOnline(i) {
 
 if __name__ == '__main__':
     def find_free_port(start):
+        if len(sys.argv) > 1:
+            # 显式指定端口时（LaunchAgent 固定 8900），优先等待端口释放而不是漂移，
+            # 保证手机快捷指令里的服务地址稳定
+            for _ in range(15):
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as t:
+                    try:
+                        t.bind(('0.0.0.0', start))
+                        return start
+                    except OSError:
+                        pass
+                time.sleep(1)
         for p in range(start, start + 20):
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as t:
                 try:
